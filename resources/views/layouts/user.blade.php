@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>@yield('document-title') Preview | TriShift</title>
+    @vite(['resources/css/user/portal.css', 'resources/js/user/portal.js'])
+</head>
+<body class="ts-user-portal" data-page="{{ $activePage }}" data-preview-date="2026-07-19">
+    <a class="ts-user-skip" href="#user-content">Skip to content</a>
+
+    @include('components.user.sidebar')
+    <button class="ts-user-sidebar-backdrop" type="button" data-close-navigation aria-label="Close navigation" hidden></button>
+
+    <main class="ts-user-main">
+        <header class="ts-user-header">
+            <button class="ts-user-menu" type="button" data-open-navigation aria-label="Open navigation" aria-controls="user-sidebar" aria-expanded="false">
+                <x-user.icon name="menu" />
+            </button>
+            <h1>@yield('page-title')</h1>
+            <div class="ts-user-header-actions">
+                <a class="ts-user-notifications-link" href="{{ route('user.notifications') }}" aria-label="View notifications">
+                    <x-user.icon name="bell" />
+                </a>
+                <a class="ts-user-account" href="{{ route('user.profile') }}" aria-label="View sample driver Richard's profile">
+                    <x-user.icon name="profile" />
+                    <span>Richard</span>
+                </a>
+            </div>
+        </header>
+
+        <div id="user-content" class="ts-user-content" tabindex="-1">
+            @yield('content')
+        </div>
+
+        @include('components.user.footer')
+    </main>
+
+    <p class="ts-user-sr-only" role="status" data-user-status></p>
+    @yield('dialogs')
+</body>
+</html>
