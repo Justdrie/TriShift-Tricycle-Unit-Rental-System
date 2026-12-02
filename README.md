@@ -60,3 +60,6 @@ TriShift is being developed as an academic project focused on improving the mana
 ---
 
 **TriShift — Simplifying Rentals, Improving Operations.**
+
+
+updated
