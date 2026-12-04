@@ -92,6 +92,18 @@ function initializeAdmin() {
     const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
     const value = (id) => document.getElementById(id).value.trim();
     const money = (amount) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(amount);
+    // Reopen Add Driver modal when Laravel validation fails
+const driverValidationFailed = document.querySelector(
+    '#driver-validation-failed'
+);
+
+if (driverValidationFailed) {
+    const driverModal = document.querySelector('#driver-dialog');
+
+    if (driverModal) {
+        Modal.getOrCreateInstance(driverModal).show();
+    }
+}
     let feedbackTimer;
     const notify = (message) => {
         const element = $('#admin-feedback');
@@ -125,8 +137,18 @@ function initializeAdmin() {
         }
         if (moveFocus) { $('#admin-content').focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' }); }
     }
-    window.addEventListener('hashchange', () => navigate());
-    navigate(false);
+
+    // Restore the selected admin page after a Laravel form submission.
+// Restore the selected admin page after a Laravel form submission.
+const savedAdminPage = sessionStorage.getItem('active_admin_page');
+
+if (savedAdminPage) {
+    window.location.hash = savedAdminPage;
+    sessionStorage.removeItem('active_admin_page');
+}
+
+window.addEventListener('hashchange', () => navigate());
+navigate(false);
     $$('[data-page-link]').forEach((link) => link.addEventListener('click', () => {
         if (location.hash === link.hash) Offcanvas.getInstance($('#admin-sidebar'))?.hide();
     }));
@@ -186,20 +208,56 @@ function initializeAdmin() {
         rows.forEach((row) => { row.hidden = !normalize(row.textContent).includes(normalize(value('payment-search'))); });
         $('#payment-empty').hidden = rows.some((row) => !row.hidden);
     });
-    let driverType = 'All';
+    // DRIVER SEARCH AND FILTER
+let driverType = 'all';
+
     function filterDrivers() {
         const rows = $$('[data-driver-row]');
-        rows.forEach((row) => { row.hidden = !normalize(row.textContent).includes(normalize(value('driver-search'))) || (driverType !== 'All' && row.dataset.type !== driverType); });
-        $('#driver-empty').hidden = rows.some((row) => !row.hidden);
+        const searchInput = $('#driver-search');
+        const emptyMessage = $('#driver-empty');
+
+    const search = normalize(searchInput.value);
+
+    let visibleCount = 0;
+
+    rows.forEach((row) => {
+        const searchText = normalize(row.dataset.search || row.textContent);
+        const rowType = normalize(row.dataset.type || '');
+
+        const matchesSearch = searchText.includes(search);
+        const matchesType = driverType === 'all' || rowType === driverType;
+
+        row.hidden = !(matchesSearch && matchesType);
+
+        if (!row.hidden) {
+            visibleCount++;
+        }
+    });
+
+    if (emptyMessage) {
+        emptyMessage.hidden = visibleCount > 0;
     }
-    $('#driver-search').addEventListener('input', filterDrivers);
-    $$('[data-driver-type]').forEach((button) => button.addEventListener('click', () => {
-        driverType = button.dataset.driverType;
-        $$('[data-driver-type]').forEach((item) => {
-            const selected = item === button; item.setAttribute('aria-pressed', String(selected));
-            item.classList.toggle('btn-soft', selected); item.classList.toggle('btn-white', !selected);
-        }); filterDrivers();
-    }));
+}
+
+$('#driver-search').addEventListener('input', filterDrivers);
+
+$$('.ts-filter-buttons [data-driver-type]').forEach((button) => {
+    button.addEventListener('click', () => {
+        driverType = normalize(button.dataset.driverType);
+
+        $$('.ts-filter-buttons [data-driver-type]').forEach((item) => {
+            const selected = item === button;
+
+            item.setAttribute('aria-pressed', String(selected));
+            item.classList.toggle('btn-soft', selected);
+            item.classList.toggle('btn-white', !selected);
+        });
+
+        filterDrivers();
+    });
+});
+
+filterDrivers();
     function filterUnits() {
         const cards = $$('[data-unit-card]');
         cards.forEach((card) => { card.hidden = !normalize(card.dataset.search).includes(normalize(value('unit-search'))) || Boolean(value('unit-status') && value('unit-status') !== card.dataset.status); });
@@ -421,3 +479,116 @@ if (typeof document !== 'undefined' && document.body.classList.contains('ts-admi
         input.closest('.modal')?.addEventListener('hide.bs.modal',()=>{if(popup.matches(':popover-open'))popup.hidePopover();});
     });
 }
+
+
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Search and filter tricycle units
+    const unitSearch = document.getElementById('unit-search');
+    const unitStatus = document.getElementById('unit-status');
+    const unitCards = document.querySelectorAll('[data-unit-card]');
+    const unitEmpty = document.getElementById('unit-empty');
+
+    function filterUnits() {
+        if (!unitSearch || !unitStatus) return;
+
+        const searchValue = unitSearch.value.toLowerCase().trim();
+        const statusValue = unitStatus.value.toLowerCase();
+
+        let visibleCount = 0;
+
+        unitCards.forEach(function (card) {
+            const searchData = card.dataset.search || '';
+            const cardStatus = card.dataset.status || '';
+
+            const matchesSearch = searchData.includes(searchValue);
+            const matchesStatus = !statusValue || cardStatus === statusValue;
+
+            const shouldShow = matchesSearch && matchesStatus;
+
+            card.hidden = !shouldShow;
+
+            if (shouldShow) {
+                visibleCount++;
+            }
+        });
+
+        if (unitEmpty) {
+            unitEmpty.hidden = visibleCount !== 0;
+        }
+    }
+
+    if (unitSearch) {
+        unitSearch.addEventListener('input', filterUnits);
+    }
+
+    if (unitStatus) {
+        unitStatus.addEventListener('change', filterUnits);
+    }
+
+    // Display actual tricycle details
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-unit-detail]');
+
+        if (!button) return;
+
+        const name = document.getElementById('unit-detail-name');
+        const plate = document.getElementById('unit-detail-plate');
+        const model = document.getElementById('unit-detail-model');
+        const rate = document.getElementById('unit-detail-rate');
+        const status = document.getElementById('unit-detail-status');
+
+        if (name) {
+            name.textContent = button.dataset.unitName || '-';
+        }
+
+        if (plate) {
+            plate.textContent = button.dataset.unitPlate || '-';
+        }
+
+        if (model) {
+            model.textContent = button.dataset.unitModel || '-';
+        }
+
+        if (rate) {
+            rate.textContent = '₱' +
+                Number(button.dataset.unitRate || 0).toLocaleString('en-PH', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+        }
+
+        if (status) {
+            status.textContent = button.dataset.unitStatus || '-';
+        }
+    });
+
+});
+
+// Edit tricycle information
+document.addEventListener('click', function (event) {
+    const button = event.target.closest('[data-edit-unit]');
+
+    if (!button) return;
+
+    const form = document.getElementById('edit-unit-form');
+
+    if (!form) return;
+
+    form.action = button.dataset.updateUrl;
+
+    form.querySelector('[name="unit_number"]').value =
+        button.dataset.unitNumber || '';
+
+    form.querySelector('[name="plate_number"]').value =
+        button.dataset.unitPlate || '';
+
+    form.querySelector('[name="model"]').value =
+        button.dataset.unitModel || '';
+
+    form.querySelector('[name="daily_rate"]').value =
+        button.dataset.unitRate || '';
+
+    form.querySelector('[name="status"]').value =
+        button.dataset.unitStatus || 'available';
+});

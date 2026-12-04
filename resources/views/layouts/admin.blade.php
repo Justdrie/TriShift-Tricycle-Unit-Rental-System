@@ -31,7 +31,20 @@
                     </a>
                 @endforeach
             </nav>
-            <div class="ts-account"><strong>Manager Account</strong><small>Administrator</small></div>
+            
+            <div class="ts-account">
+    <strong>Manager Account</strong>
+    <small>Administrator</small>
+
+    <form action="{{ route('logout') }}" method="POST" class="ts-admin-logout-form">
+        @csrf
+        <button type="submit" class="ts-admin-logout">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+            <span>Sign Out</span>
+        </button>
+    </form>
+</div>
+
         </div>
     </aside>
     <main class="ts-main" id="admin-content" tabindex="-1">

@@ -153,6 +153,8 @@
     .ts-hero-ripple, .ts-hero-shape { animation: none; }
 }
 
+
+
 .ts-date-control{position:relative;min-width:0}
 .ts-admin .ts-date-enhanced{padding-right:42px}
 .ts-date-enhanced::-webkit-calendar-picker-indicator{display:none}
@@ -176,3 +178,29 @@
 .ts-calendar-time input{flex:1;min-width:0}
 .ts-calendar-error{font-size:11px;color:#9d3026;margin:6px 0 0}
 .ts-calendar-error:empty{display:none}
+
+
+.ts-admin-logout-form {
+    margin-top: 14px;
+}
+
+.ts-admin-logout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #176b45;
+    border-radius: 8px;
+    background: #fff;
+    color: #176b45;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.ts-admin-logout:hover {
+    background: #176b45;
+    color: #fff;
+}

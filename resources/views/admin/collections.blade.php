@@ -1,25 +1,175 @@
-<section data-admin-page="collections" data-title="Rental Collections" data-description="Record daily rental payments and review payment history." hidden>
-    <div class="ts-metrics">
-        <x-admin.metric label="Payments received today" value="₱0" note="Awaiting connected records" tone="primary" />
-        <x-admin.metric label="Number of payments" value="0" note="Awaiting connected records" />
-        <x-admin.metric label="Tricycles in fleet" value="0" note="Awaiting connected records" />
+
+<section data-admin-page="collections"
+         data-title="Rental Collections"
+         data-description="Record daily rental payments and review payment history."
+         hidden>
+
+    {{-- COLLECTION METRICS --}}
+    <div class="ts-metrics ts-metrics-three">
+
+        <x-admin.metric
+            label="Payments Received Today"
+            :value="'₱' . number_format((float) ($collectionsToday ?? 0), 2)"
+            note="Recorded payments today"
+            tone="primary"
+        />
+
+        <x-admin.metric
+            label="Number of Payments"
+            :value="$paymentCount ?? 0"
+            note="Total recorded payments"
+        />
+
+        <x-admin.metric
+            label="Tricycles in Fleet"
+            :value="$totalUnits ?? 0"
+            note="Registered tricycle units"
+        />
+
     </div>
-    <div class="ts-columns ts-columns-payment">
-        <x-admin.panel title="Record a Payment"><p class="ts-muted">Choose an assignment to connect the payment.</p>
-            <form data-preview-form="payment" class="ts-form-stack">
-                <x-admin.field label="Driver and Assignment" name="payment-assignment" type="select"><option value="">Select an assignment</option></x-admin.field>
-                <x-admin.field label="Amount Received (₱)" name="payment-amount" type="number" min="0.01" step="0.01" max="999999.99" placeholder="Enter payment amount" />
-                <x-admin.field label="Payment Date" name="payment-date" type="date"   />
-                <x-admin.field label="Receipt Reference (Optional)" name="payment-reference" :required="false" maxlength="80" placeholder="Enter reference number" />
-                <button class="btn btn-primary" type="submit">Save Payment</button><p class="ts-form-message" role="status" hidden></p>
-            </form>
-        </x-admin.panel>
-        <x-admin.panel title="Recent Payment History"><p class="ts-muted">Search by date, driver or tricycle.</p>
-            <label class="visually-hidden" for="payment-search">Search payments</label><input class="form-control mb-3" id="payment-search" type="search" placeholder="Search driver, unit or date…">
-            <div class="table-responsive" tabindex="0" role="region" aria-label="Scrollable sample records"><table class="table ts-table"><caption class="visually-hidden">Example payments. Select a record to preview a correction.</caption><thead><tr><th scope="col">Driver / Unit</th><th scope="col">Amount</th><th scope="col">Status</th></tr></thead><tbody>
-                @foreach([] as $driver)<tr data-payment-row><td><button class="ts-text-button" type="button" data-payment-detail="Driver {{ $driver }} · Unit 0{{ $loop->iteration }}" data-bs-toggle="modal" data-bs-target="#correction-dialog">Driver {{ $driver }}</button><small>Unit 0{{ $loop->iteration }} · 23 Nov 2026</small></td><td>₱350</td><td><span class="ts-status">Recorded</span></td></tr>@endforeach
-            </tbody></table></div><p class="ts-empty" id="payment-empty">No payments match your search.</p>
-            <div class="mt-4"><h3>Incorrect payment?</h3><p class="ts-muted">Open its record to void and replace it.<br>Original payment remains in activity history.</p></div><button class="btn btn-soft w-100 mt-3" data-focus="payment-search" type="button">View All Payments</button>
-        </x-admin.panel>
+
+    {{-- PAYMENT ACTION --}}
+    <div class="ts-toolbar justify-content-end">
+        <button type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#payment-dialog">
+            + Record Payment
+        </button>
     </div>
+
+    {{-- PAYMENT HISTORY --}}
+    <x-admin.panel title="Recent Payment History">
+
+        <p class="ts-muted">
+            Review payments recorded for driver assignments.
+        </p>
+
+        <div class="table-responsive">
+            <table class="table align-middle">
+
+                <thead>
+                    <tr>
+                        <th>Driver</th>
+                        <th>Tricycle</th>
+                        <th>Amount</th>
+                        <th>Payment Date</th>
+                        <th>Receipt Reference</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @forelse($payments ?? [] as $payment)
+                        <tr>
+                            <td>
+                                {{ $payment->assignment?->driver?->user?->name ?? 'Unknown Driver' }}
+                            </td>
+
+                            <td>
+                                {{ $payment->assignment?->tricycle?->unit_number ?? 'Unknown Unit' }}
+                            </td>
+
+                            <td>
+                                ₱{{ number_format((float) $payment->amount, 2) }}
+                            </td>
+
+                            <td>
+                                {{ $payment->payment_date?->format('M d, Y') }}
+                            </td>
+
+                            <td>
+                                {{ $payment->receipt_reference ?? '—' }}
+                            </td>
+
+                            <td>
+                                @if($payment->status === 'recorded')
+                                    <span class="badge bg-success">Recorded</span>
+                                @else
+                                    <span class="badge bg-secondary">Voided</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="text-center">
+                                No payment records yet.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+
+            </table>
+        </div>
+
+    </x-admin.panel>
+
+    {{-- RECORD PAYMENT MODAL --}}
+    <x-admin.dialog id="payment-dialog" title="Record Rental Payment">
+
+        <form method="POST"
+              action="{{ route('admin.collections.store') }}"
+              class="ts-form-stack"
+              onsubmit="sessionStorage.setItem('active_admin_page', '#collections')">
+
+            @csrf
+
+            <x-admin.field
+                label="Driver and Assignment"
+                name="assignment_id"
+                type="select">
+
+                <option value="">Select an assignment</option>
+
+                @foreach($paymentAssignments ?? [] as $assignment)
+                    <option value="{{ $assignment->id }}">
+                        {{ $assignment->driver?->user?->name ?? 'Unknown Driver' }}
+                        - {{ $assignment->tricycle?->unit_number ?? 'Unknown Unit' }}
+                    </option>
+                @endforeach
+
+            </x-admin.field>
+
+            <x-admin.field
+                label="Amount Received (₱)"
+                name="amount"
+                type="number"
+                min="0.01"
+                max="99999999.99"
+                step="0.01"
+                placeholder="Enter payment amount"
+            />
+
+            <x-admin.field
+                label="Payment Date"
+                name="payment_date"
+                type="date"
+            />
+
+            <x-admin.field
+                label="Receipt Reference (Optional)"
+                name="receipt_reference"
+                :required="false"
+                maxlength="80"
+                placeholder="Enter receipt reference"
+            />
+
+            <div class="d-flex justify-content-end gap-2 mt-3">
+
+                <button type="button"
+                        class="btn btn-soft"
+                        data-bs-dismiss="modal">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary">
+                    Save Payment
+                </button>
+
+            </div>
+
+        </form>
+
+    </x-admin.dialog>
+
 </section>

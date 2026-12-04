@@ -27,10 +27,17 @@
         @endforeach
     </nav>
 
-    <a class="ts-user-sign-out" href="{{ route('user.sign-in') }}" aria-label="Leave the driver preview and return to sign in">
-        <span>Sign out</span>
-        <x-user.icon name="logout" />
-    </a>
+    
+    <form action="{{ route('logout') }}" method="POST">
+        @csrf
+
+        <button class="ts-user-sign-out" type="submit"
+            aria-label="Sign out and return to sign in">
+            <span>Sign out</span>
+            <x-user.icon name="logout" />
+        </button>
+    </form>
+
 
     <span class="ts-user-sidebar-rings" aria-hidden="true"></span>
     <span class="ts-user-sidebar-rule" aria-hidden="true"></span>

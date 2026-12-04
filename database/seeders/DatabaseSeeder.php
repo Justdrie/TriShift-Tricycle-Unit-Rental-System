@@ -10,16 +10,29 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        User::firstOrCreate(
+            ['username' => 'TriShiftAdmin_'],
+            [
+                'name' => 'TriShift Administrator',
+                'email' => 'TriShiftAdmin.1@gmail.com',
+                'password' => 'AdminTriShift#@123',
+                'role' => 'admin',
+                'is_active' => true,
+            ]
+        );
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+         User::firstOrCreate(
+            ['username' => 'TriShiftDriver'],
+            [
+                'name' => 'Test Driver',
+                'email' => 'trishiftdriver@gmail.com',
+                'password' => 'DriverTriShift#123',
+                'role' => 'driver',
+                'is_active' => true,
+            ]
+        );
     }
 }
+

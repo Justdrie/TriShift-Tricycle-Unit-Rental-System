@@ -72,12 +72,12 @@
 
 
                 <form
-                    class="ts-signin-form"
-                    action="{{ $signInAction ?? '#' }}"
-                    method="post"
-                    data-sign-in-form
-                    data-auth-connected="{{ isset($signInAction) ? 'true' : 'false' }}"
-                >
+                        class="ts-signin-form"
+                        action="{{ route('login.authenticate') }}"
+                        method="POST"
+                        data-sign-in-form
+                        data-auth-connected="true"
+                    >
                     @csrf
 
                     <div class="ts-signin-field">
@@ -87,6 +87,7 @@
                             class="ts-signin-input"
                             name="username"
                             type="text"
+                            value="{{ old('username') }}"
                             placeholder="Enter your username"
                             autocomplete="username"
                             autocapitalize="none"
@@ -133,7 +134,11 @@
                         </svg>
                     </button>
 
-                    <p class="ts-signin-status" role="status" data-sign-in-status hidden></p>
+                    @if ($errors->any())
+                        <div class="ts-signin-status" role="alert">
+                            {{ $errors->first() }}
+                        </div>
+                    @endif
                 </form>
 
                 <p class="ts-signin-account-note">
