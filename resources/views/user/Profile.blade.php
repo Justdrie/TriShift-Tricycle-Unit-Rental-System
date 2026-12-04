@@ -1,5 +1,12 @@
 @extends('layouts.user')
-@php($activePage = 'profile')
+@php
+    $activePage = 'profile';
+    $user = $user ?? auth()->user()->load('driver');
+    $driver = $user->driver;
+    $driverCode = $driver ? 'DR - ' . str_pad((string) $driver->id, 3, '0', STR_PAD_LEFT) : 'Unassigned';
+    $driverTypeLabel = $driver ? ucfirst($driver->driver_type) . ' Driver' : 'Regular Driver';
+    $contactNumber = $driver->contact_number ?? 'Not set';
+@endphp
 @section('document-title', 'Profile')
 @section('page-title', 'Profile')
 
@@ -9,11 +16,11 @@
         <p>Your driver account and personal information.</p>
     </div>
 
-    <section class="ts-user-card ts-user-profile-summary" aria-label="Sample driver profile">
+    <section class="ts-user-card ts-user-profile-summary" aria-label="Driver profile summary">
         <span class="ts-user-profile-avatar"><x-user.icon name="profile" /></span>
         <div class="ts-user-profile-name">
-            <h3 data-driver-name>Richard Oliver</h3>
-            <p>Regular Driver</p>
+            <h3 data-driver-name>{{ $user->name }}</h3>
+            <p>{{ $driverTypeLabel }}</p>
         </div>
         <button class="ts-user-button ts-user-button-soft" type="button" data-open-dialog="profile-editor">Edit My Information</button>
     </section>
@@ -22,19 +29,28 @@
         <div class="ts-user-profile-column">
             <h3 id="driver-information-heading">Driver Information</h3>
             <dl class="ts-user-profile-facts">
-                <div><dt>Driver ID</dt><dd>DR - 001</dd></div>
-                <div><dt>Full Name</dt><dd data-driver-full-name>Richard Oliver Torres</dd></div>
-                <div><dt>Contact Number</dt><dd data-driver-contact>09123456789</dd></div>
-                <div><dt>Driver Type</dt><dd>Regular Driver</dd></div>
+                <div><dt>Driver ID</dt><dd>{{ $driverCode }}</dd></div>
+                <div><dt>Full Name</dt><dd data-driver-full-name>{{ $user->name }}</dd></div>
+                <div><dt>Contact Number</dt><dd data-driver-contact>{{ $contactNumber }}</dd></div>
+                <div><dt>Driver Type</dt><dd>{{ $driverTypeLabel }}</dd></div>
             </dl>
         </div>
 
         <div class="ts-user-profile-column">
             <h3>Account Information</h3>
             <dl class="ts-user-profile-facts">
-                <div><dt>Username</dt><dd>richard</dd></div>
+                <div><dt>Username</dt><dd>{{ $user->username }}</dd></div>
                 <div><dt>Password</dt><dd aria-label="Password hidden">••••••••</dd></div>
-                <div><dt>Account Status</dt><dd><span class="ts-user-badge ts-user-badge-paid">Active</span></dd></div>
+                <div>
+                    <dt>Account Status</dt>
+                    <dd>
+                        @if ($user->is_active)
+                            <span class="ts-user-badge ts-user-badge-paid">Active</span>
+                        @else
+                            <span class="ts-user-badge ts-user-badge-soft">Inactive</span>
+                        @endif
+                    </dd>
+                </div>
             </dl>
             <button class="ts-user-change-password" type="button" data-open-dialog="password-help">Change Password</button>
         </div>
@@ -42,7 +58,13 @@
         <p class="ts-user-card-footnote">Your account details are managed by the administrator.</p>
     </section>
 
-    <p class="ts-user-profile-feedback" role="status" data-profile-feedback hidden></p>
+    @if (session('status'))
+        <p class="ts-user-profile-feedback" role="status" data-profile-feedback>{{ session('status') }}</p>
+    @elseif ($errors->any())
+        <p class="ts-user-profile-feedback" role="alert" data-profile-feedback>{{ $errors->first() }}</p>
+    @else
+        <p class="ts-user-profile-feedback" role="status" data-profile-feedback hidden></p>
+    @endif
 @endsection
 
 @section('dialogs')
@@ -51,13 +73,14 @@
             <h2 id="profile-editor-title">Edit My Information</h2>
             <button type="button" class="ts-user-icon-button" data-close-dialog aria-label="Close profile editor"><x-user.icon name="close" /></button>
         </div>
-        <form class="ts-user-profile-form" data-profile-form>
+        <form class="ts-user-profile-form" method="POST" action="{{ route('user.profile.update') }}">
+            @csrf
+            @method('PATCH')
             <label for="profile-full-name">Full Name</label>
-            <input id="profile-full-name" name="fullName" value="Richard Oliver Torres" autocomplete="name" maxlength="100" required>
+            <input id="profile-full-name" name="fullName" value="{{ old('fullName', $user->name) }}" autocomplete="name" maxlength="100" required>
             <label for="profile-contact">Contact Number</label>
-            <input id="profile-contact" name="contact" value="09123456789" type="tel" autocomplete="tel" pattern="[+0-9\s\-]{7,20}" required>
-            <p class="ts-user-dialog-note">This preview updates the page only. Your information will not be saved.</p>
-            <button class="ts-user-button" type="submit">Preview Changes</button>
+            <input id="profile-contact" name="contact" value="{{ old('contact', $driver->contact_number ?? '') }}" type="tel" autocomplete="tel" pattern="[+0-9\s\-]{7,20}" required>
+            <button class="ts-user-button" type="submit">Save Changes</button>
         </form>
     </dialog>
 

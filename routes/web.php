@@ -7,7 +7,11 @@ use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\TricycleController;
 use App\Http\Controllers\Admin\AssignmentController;
 use App\Http\Controllers\Admin\PaymentController;
-
+use App\Http\Controllers\User\PaymentController as UserPaymentController;
+use App\Http\Controllers\User\DashboardController as UserDashboardController;
+use App\Http\Controllers\User\AssignmentController as UserAssignmentController;
+use App\Http\Controllers\User\NotificationController as UserNotificationController;
+use App\Http\Controllers\User\ProfileController as UserProfileController;
 // Public pages
 Route::view('/', 'user.Homepage')->name('user.home');
 
@@ -29,11 +33,12 @@ Route::middleware(['auth', 'role:driver'])
     ->prefix('user')
     ->name('user.')
     ->group(function () {
-        Route::view('/dashboard', 'user.Dashoard')->name('dashboard');
-        Route::view('/assignments', 'user.Assignment')->name('assignments');
-        Route::view('/payments', 'user.Payment')->name('payments');
-        Route::view('/notifications', 'user.Notification')->name('notifications');
-        Route::view('/profile', 'user.Profile')->name('profile');
+        Route::get('/dashboard', [UserDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/assignments', [UserAssignmentController::class, 'index'])->name('assignments');
+        Route::get('/payments', [UserPaymentController::class, 'index'])->name('payments'); 
+        Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications');
+        Route::get('/profile', [UserProfileController::class, 'index'])->name('profile');
+        Route::patch('/profile', [UserProfileController::class, 'update'])->name('profile.update');
     });
 
 // Admin pages

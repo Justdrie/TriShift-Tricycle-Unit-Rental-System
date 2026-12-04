@@ -6,7 +6,7 @@
 
 @section('content')
     <div class="ts-user-page-intro">
-        <h2>Welcome, Driver!</h2>
+        <h2>Welcome, {{ $user->name ?? 'Driver' }}!</h2>
         <p>Your assignments and payments at a glance.</p>
     </div>
 
@@ -14,16 +14,35 @@
         <section class="ts-user-card ts-user-today-card" aria-labelledby="today-heading">
             <div class="ts-user-card-heading">
                 <h3 id="today-heading">Today’s assignment</h3>
-                <span class="ts-user-badge ts-user-badge-soft">Scheduled</span>
+                <span class="ts-user-badge ts-user-badge-soft">
+                    {{ $todayAssignment ? ucfirst($todayAssignment->status ?? 'Scheduled') : 'None' }}
+                </span>
             </div>
             <div class="ts-user-today-details">
                 <img src="{{ asset('images/user/motor1') }}" alt="Assigned green tricycle" width="200" height="139">
-                <dl>
-                    <div><dt>Unit</dt><dd>TR - 003</dd></div>
-                    <div><dt>Driver</dt><dd>You</dd></div>
-                    <div><dt>Operating period</dt><dd>6:00 AM – 6:00 PM</dd></div>
-                    <div><dt>Rental fee</dt><dd>₱ 200 / day</dd></div>
-                </dl>
+                @if ($todayAssignment)
+                    @php($tricycle = $todayAssignment->tricycle)
+                    <dl>
+                        <div>
+                            <dt>Unit</dt>
+                            <dd>{{ $tricycle->unit_number ?? $tricycle->plate_number ?? 'N/A' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Driver</dt>
+                            <dd>{{ $user->name ?? 'You' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Start date</dt>
+                            <dd>{{ \Carbon\Carbon::parse($todayAssignment->start_date)->format('j F Y') }}</dd>
+                        </div>
+                        <div>
+                            <dt>Rental fee</dt>
+                            <dd>₱ {{ number_format((float) $todayAssignment->daily_rate, 2) }} / day</dd>
+                        </div>
+                    </dl>
+                @else
+                    <p>No active tricycle assignment scheduled for today ({{ now()->format('j F Y') }}).</p>
+                @endif
             </div>
             <a class="ts-user-outline-button" href="{{ route('user.assignments') }}">View assignment</a>
         </section>
@@ -31,11 +50,28 @@
         <section class="ts-user-card ts-user-summary-card" aria-labelledby="rental-summary-heading">
             <h3 id="rental-summary-heading">Rental Summary</h3>
             <dl>
-                <div><dt>Expected rental</dt><dd>₱ 200.00</dd></div>
-                <div><dt>Recorded payment</dt><dd>₱ 200.00</dd></div>
-                <div class="ts-user-summary-balance"><dt>Remaining balance</dt><dd>₱ 0.00</dd></div>
+                <div>
+                    <dt>Expected rental</dt>
+                    <dd>₱ {{ number_format($expectedRental ?? 0, 2) }}</dd>
+                </div>
+                <div>
+                    <dt>Recorded payment</dt>
+                    <dd>₱ {{ number_format($recordedPayment ?? 0, 2) }}</dd>
+                </div>
+                <div class="ts-user-summary-balance">
+                    <dt>Remaining balance</dt>
+                    <dd>₱ {{ number_format($remainingBalance ?? 0, 2) }}</dd>
+                </div>
             </dl>
-            <p class="ts-user-summary-note">You’re all settled for today.</p>
+            <p class="ts-user-summary-note">
+                @if (($expectedRental ?? 0) === 0.0)
+                    No rental balance due for today.
+                @elseif (($remainingBalance ?? 0) <= 0)
+                    You’re all settled for today.
+                @else
+                    You have a remaining balance of ₱ {{ number_format($remainingBalance, 2) }} for today.
+                @endif
+            </p>
             <p class="ts-user-muted-note">This shows the admin’s recorded payments.</p>
         </section>
     </div>
@@ -51,6 +87,6 @@
                 <a class="ts-user-text-link" href="{{ route('user.payments') }}">View all <span aria-hidden="true">→</span></a>
             </div>
         </div>
-        <x-user.payment-table :compact="true" />
+        <x-user.payment-table :compact="true" :payments="$recentPayments ?? collect()" />
     </section>
 @endsection

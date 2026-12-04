@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>@yield('document-title') Preview | TriShift</title>
+    <title>@yield('document-title') | TriShift</title>
     @vite(['resources/css/user/portal.css', 'resources/js/user/portal.js'])
 </head>
-<body class="ts-user-portal" data-page="{{ $activePage }}" data-preview-date="2026-07-19">
+<body class="ts-user-portal" data-page="{{ $activePage }}" data-preview-date="{{ now()->toDateString() }}">
     <a class="ts-user-skip" href="#user-content">Skip to content</a>
 
     @include('components.user.sidebar')
@@ -23,9 +23,9 @@
                 <a class="ts-user-notifications-link" href="{{ route('user.notifications') }}" aria-label="View notifications">
                     <x-user.icon name="bell" />
                 </a>
-                <a class="ts-user-account" href="{{ route('user.profile') }}" aria-label="View sample driver Richard's profile">
+                <a class="ts-user-account" href="{{ route('user.profile') }}" aria-label="View {{ auth()->user()->name }}'s profile">
                     <x-user.icon name="profile" />
-                    <span>Richard</span>
+                    <span>{{ auth()->user()->name }}</span>
                 </a>
             </div>
         </header>

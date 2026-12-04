@@ -1,5 +1,7 @@
 @extends('layouts.user')
-@php($activePage = 'assignments')
+@php
+    $activePage = 'assignments';
+@endphp
 @section('document-title', 'Assignments')
 @section('page-title', 'Assignments')
 
@@ -9,26 +11,64 @@
         <p>View your assigned tricycle and operating period.</p>
     </div>
 
-    <x-user.period-filter label="Assignment date" target="assignments" />
+    <x-user.period-filter label="Assignment date" target="assignments" :selected="request('period', 'today')" />
 
-    <section class="ts-user-card ts-user-assignment-card" aria-labelledby="assigned-tricycle-heading" data-assignment-card data-record-date="2026-07-19">
-        <div class="ts-user-card-heading">
-            <h3 id="assigned-tricycle-heading">Assigned tricycle</h3>
-            <span class="ts-user-badge ts-user-badge-soft">Scheduled</span>
-        </div>
+    @if (($assignments ?? collect())->isNotEmpty())
+        @foreach ($assignments as $assignment)
+            @php
+                $tricycle = $assignment->tricycle;
+                $unitLabel = $tricycle->unit_number ?? $tricycle->plate_number ?? 'N/A';
+                $startDate = \Carbon\Carbon::parse($assignment->start_date);
+                $endDate = $assignment->expected_return_date ? \Carbon\Carbon::parse($assignment->expected_return_date) : null;
+            @endphp
 
-        <div class="ts-user-assignment-details">
-            <div class="ts-user-assignment-image">
-                <img src="{{ asset('images/user/motor1') }}" alt="Your assigned green tricycle, unit TR-003" width="200" height="139">
-            </div>
-            <dl class="ts-user-assignment-facts">
-                <div><dt>Unit</dt><dd>TR - 003</dd></div>
-                <div><dt>Date</dt><dd>19 July 2026</dd></div>
-                <div><dt>Operating Period</dt><dd>6:00 AM – 6:00 PM</dd></div>
-                <div><dt>Agreed Rental</dt><dd>₱ 200.00</dd></div>
-            </dl>
-        </div>
-    </section>
+            <section
+                class="ts-user-card ts-user-assignment-card"
+                aria-labelledby="assigned-tricycle-heading-{{ $assignment->id }}"
+                data-assignment-card
+                data-record-date="{{ $startDate->toDateString() }}"
+            >
+                <div class="ts-user-card-heading">
+                    <h3 id="assigned-tricycle-heading-{{ $assignment->id }}">Assigned tricycle</h3>
+                    <span class="ts-user-badge ts-user-badge-soft">
+                        {{ ucfirst($assignment->status ?? 'Scheduled') }}
+                    </span>
+                </div>
 
-    <p class="ts-user-empty-state" data-assignment-empty hidden>No assignment for this period.</p>
+                <div class="ts-user-assignment-details">
+                    <div class="ts-user-assignment-image">
+                        <img src="{{ asset('images/user/motor1') }}" alt="Your assigned green tricycle, unit {{ $unitLabel }}" width="200" height="139">
+                    </div>
+                    <dl class="ts-user-assignment-facts">
+                        <div>
+                            <dt>Unit</dt>
+                            <dd>{{ $unitLabel }}</dd>
+                        </div>
+                        <div>
+                            <dt>Date</dt>
+                            <dd>{{ $startDate->format('j F Y') }}</dd>
+                        </div>
+                        <div>
+                            <dt>Operating Period</dt>
+                            <dd>
+                                @if ($endDate && !$endDate->isSameDay($startDate))
+                                    {{ $startDate->format('j M Y') }} – {{ $endDate->format('j M Y') }}
+                                @else
+                                    6:00 AM – 6:00 PM
+                                @endif
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Agreed Rental</dt>
+                            <dd>₱ {{ number_format((float) $assignment->daily_rate, 2) }}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </section>
+        @endforeach
+
+        <p class="ts-user-empty-state" data-assignment-empty hidden>No assignment for this period.</p>
+    @else
+        <p class="ts-user-empty-state" data-assignment-empty>No assignment for this period.</p>
+    @endif
 @endsection

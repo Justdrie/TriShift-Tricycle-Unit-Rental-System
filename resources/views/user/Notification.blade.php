@@ -1,5 +1,7 @@
 @extends('layouts.user')
-@php($activePage = 'notifications')
+@php
+    $activePage = 'notifications';
+@endphp
 @section('document-title', 'Notifications')
 @section('page-title', 'Notification')
 
@@ -9,7 +11,7 @@
         <p>Stay updated on your assignments and rental payments.</p>
     </div>
 
-    <section class="ts-user-card ts-user-notification-card" aria-label="Sample driver notifications">
+    <section class="ts-user-card ts-user-notification-card" aria-label="Driver notifications">
         <div class="ts-user-notification-toolbar">
             <div class="ts-user-notification-tabs" role="group" aria-label="Filter notifications">
                 <button class="is-active" type="button" data-notification-filter="all" aria-pressed="true">All</button>
@@ -21,29 +23,40 @@
             </button>
         </div>
 
-        <h3 class="ts-user-notification-day">Today</h3>
+        @if (($groupedNotifications ?? collect())->isNotEmpty())
+            @foreach ($groupedNotifications as $dayLabel => $items)
+                <h3 class="ts-user-notification-day">{{ $dayLabel }}</h3>
 
-        <button class="ts-user-notification-row is-unread" type="button" data-notification data-notification-title="Tricycle assigned" data-notification-message="You have been assigned to unit TR-003 from 6:00 AM to 6:00 PM on 19 July 2026.">
-            <span class="ts-user-notification-symbol"><x-user.icon name="assignments" /></span>
-            <span class="ts-user-notification-copy">
-                <strong>Tricycle assigned</strong>
-                <span>You have been assigned to unit TR - 003.</span>
-            </span>
-            <span class="ts-user-notification-time">Just now <span class="ts-user-unread-dot" aria-label="Unread"></span></span>
-            <x-user.icon name="chevron" />
-        </button>
+                @foreach ($items as $item)
+                    <button
+                        class="ts-user-notification-row {{ $item['is_unread'] ? 'is-unread' : '' }}"
+                        type="button"
+                        data-notification
+                        data-notification-title="{{ $item['title'] }}"
+                        data-notification-message="{{ $item['message'] }}"
+                    >
+                        <span class="ts-user-notification-symbol">
+                            <x-user.icon name="{{ $item['type'] }}" />
+                        </span>
+                        <span class="ts-user-notification-copy">
+                            <strong>{{ $item['title'] }}</strong>
+                            <span>{{ $item['summary'] }}</span>
+                        </span>
+                        <span class="ts-user-notification-time">
+                            {{ $item['timestamp']->diffForHumans() }}
+                            @if ($item['is_unread'])
+                                <span class="ts-user-unread-dot" aria-label="Unread"></span>
+                            @endif
+                        </span>
+                        <x-user.icon name="chevron" />
+                    </button>
+                @endforeach
+            @endforeach
 
-        <button class="ts-user-notification-row is-unread" type="button" data-notification data-notification-title="Payment recorded" data-notification-message="A rental payment of ₱200.00 has been recorded for unit TR-003 on 19 July 2026.">
-            <span class="ts-user-notification-symbol"><x-user.icon name="wallet" /></span>
-            <span class="ts-user-notification-copy">
-                <strong>Payment recorded</strong>
-                <span>Your rental payment was recorded. Thank you.</span>
-            </span>
-            <span class="ts-user-notification-time">A while ago <span class="ts-user-unread-dot" aria-label="Unread"></span></span>
-            <x-user.icon name="chevron" />
-        </button>
-
-        <p class="ts-user-table-empty" data-notifications-empty hidden>You have no unread notifications.</p>
+            <p class="ts-user-table-empty" data-notifications-empty hidden>You have no unread notifications.</p>
+        @else
+            <p class="ts-user-table-empty" data-notifications-empty>You have no notifications yet.</p>
+        @endif
     </section>
 @endsection
 
