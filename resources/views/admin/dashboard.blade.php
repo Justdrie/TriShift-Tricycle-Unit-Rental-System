@@ -21,8 +21,8 @@
 
         <x-admin.metric
             label="Collections Today"
-            value="₱0.00"
-            note="Payment module not connected yet"
+            :value="'₱' . number_format((float) ($collectionsToday ?? 0), 2)"
+            note="Total recorded payments for today"
             tone="primary"
         />
 

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\Models\Payment;
 use App\Models\Assignment;
+use Illuminate\Support\Facades\Validator;
 
 
 class DriverController extends Controller
@@ -59,8 +60,6 @@ public function store(Request $request)
 
 public function index()
 {
-
-
     // Active drivers
     $drivers = Driver::with('user')
         ->whereNull('archived_at')
@@ -128,12 +127,44 @@ public function index()
     'driverSwaps.replacementDriver.user',
 ])->latest()->get();
 
+// Completed assignments that still have unpaid balances.
 $paymentAssignments = Assignment::with([
     'driver.user',
     'tricycle',
 ])
+    ->withSum([
+        'payments as recorded_payments_total' => function ($query) {
+            $query->where('status', 'recorded');
+        }
+    ], 'amount')
+    ->where('status', 'completed')
+    ->whereNotNull('actual_return_date')
     ->latest()
-    ->get();
+    ->get()
+    ->map(function ($assignment) {
+
+        $totalRentalFee = $assignment->totalRentalFee();
+
+        $totalPaid = (float) (
+            $assignment->recorded_payments_total ?? 0
+        );
+
+        $assignment->total_rental_fee = $totalRentalFee;
+
+        $assignment->total_paid = $totalPaid;
+
+        $assignment->remaining_balance = round(
+            $totalRentalFee - $totalPaid,
+            2
+        );
+
+        return $assignment;
+
+    })
+    ->filter(function ($assignment) {
+        return $assignment->remaining_balance > 0.009;
+    })
+    ->values();
 
 $payments = Payment::with([
     'assignment.driver.user',
@@ -147,6 +178,17 @@ $collectionsToday = Payment::where('status', 'recorded')
     ->sum('amount');
 
 $paymentCount = Payment::where('status', 'recorded')->count();
+
+// Daily collection summaries
+$dailyCollections = Payment::select(
+        'payment_date',
+        DB::raw('COUNT(*) as payment_count'),
+        DB::raw('SUM(amount) as total_amount')
+    )
+    ->where('status', 'recorded')
+    ->groupBy('payment_date')
+    ->orderByDesc('payment_date')
+    ->get();
 
     return view('admin.index', compact(
         'drivers',
@@ -166,6 +208,7 @@ $paymentCount = Payment::where('status', 'recorded')->count();
         'payments',
         'collectionsToday',
         'paymentCount',
+        'dailyCollections',
         'assignments'
     ));
 }
@@ -184,24 +227,43 @@ public function show(Driver $driver)
 
 public function update(Request $request, Driver $driver)
 {
-    $validated = $request->validate([
-        'name' => ['required', 'string', 'max:100'],
-        'contact_number' => ['required', 'string', 'max:20'],
-        'driver_type' => ['required', Rule::in(['regular', 'substitute'])],
-        'username' => [
-            'required',
-            'string',
-            'max:50',
-            Rule::unique('users', 'username')->ignore($driver->user_id),
-        ],
-        'email' => [
-            'required',
-            'email',
-            'max:255',
-            Rule::unique('users', 'email')->ignore($driver->user_id),
-        ],
-        'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-    ]);
+    $validator = Validator::make($request->all(), [
+    'name' => ['required', 'string', 'max:255'],
+    'username' => [
+        'required',
+        'string',
+        'max:255',
+        'unique:users,username,' . $driver->user_id,
+    ],
+    'email' => [
+        'required',
+        'email',
+        'max:255',
+        'unique:users,email,' . $driver->user_id,
+    ],
+    'contact_number' => ['required', 'string', 'max:20'],
+    'driver_type' => ['required', 'in:regular,substitute'],
+    'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+]);
+
+$validator->after(function ($validator) use ($request) {
+    if ($request->filled('password') && !$request->filled('password_confirmation')) {
+        $validator->errors()->add(
+            'password_confirmation',
+            'Please confirm the new password.'
+        );
+    }
+});
+
+if ($validator->fails()) {
+    return redirect()
+        ->back()
+        ->withErrors($validator)
+        ->withInput()
+        ->with('edit_driver_id', $driver->id);
+}
+
+$validated = $validator->validated();
 
     DB::transaction(function () use ($validated, $driver) {
 

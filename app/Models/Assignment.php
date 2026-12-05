@@ -48,4 +48,24 @@ public function payments(): HasMany
 {
     return $this->hasMany(Payment::class);
 }
+
+public function rentalDays(): int
+{
+    if (!$this->start_date || !$this->actual_return_date) {
+        return 0;
+    }
+
+    return max(
+        1,
+        $this->start_date->diffInDays($this->actual_return_date)
+    );
+}
+
+public function totalRentalFee(): float
+{
+    return round(
+        $this->rentalDays() * (float) $this->daily_rate,
+        2
+    );
+}
 }
