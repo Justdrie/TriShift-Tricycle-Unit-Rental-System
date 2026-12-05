@@ -64,5 +64,28 @@
     </aside>
     <div class="ts-feedback alert alert-success shadow" id="admin-feedback" role="status" hidden></div>
     <noscript><div class="alert alert-warning">Enable JavaScript to use the Admin navigation and forms.</div></noscript>
+
+    <div class="toast-container position-fixed top-0 end-0 p-3"
+     style="z-index: 1100;">
+
+    <div id="tricycle-error-toast"
+         class="toast align-items-center text-bg-danger border-0"
+         role="alert"
+         aria-live="assertive"
+         aria-atomic="true">
+
+        <div class="d-flex">
+            <div class="toast-body" id="tricycle-error-message">
+                Error message goes here.
+            </div>
+
+            <button type="button"
+                    class="btn-close btn-close-white me-2 m-auto"
+                    data-bs-dismiss="toast"
+                    aria-label="Close">
+            </button>
+        </div>
+    </div>
+</div>
 </body>
 </html>

@@ -172,10 +172,12 @@
         @endforelse
     </tbody>
 </table>
+    </x-admin.panel>
 
-<div class="mt-4">
-    <h3>Archived Drivers</h3>
-    <p>Drivers archived from the active directory.</p>
+<x-admin.panel title="Archived Drivers">
+     <p class="ts-muted">
+        Drivers archived from the active directory. Restore a driver to make their profile active in the directory again.
+    </p>
 
     <div class="table-responsive">
         <table class="table ts-table">
@@ -227,7 +229,6 @@
     </div>
 </div>
 
-        </div>
 
         <p class="ts-empty" id="driver-empty" hidden>
             No drivers match these filters.
@@ -236,8 +237,7 @@
         <p class="ts-muted mb-0">
             Archived driver records are kept to preserve past assignments and payments.
         </p>
-
-    </x-admin.panel>
+</x-admin.panel>
 
     <div class="ts-note">
         <h3>Helpful tip</h3>
@@ -275,7 +275,21 @@
                     @csrf
                     @method('PUT')
 
-                    <div class="modal-body">
+                <div class="modal-body">
+
+                    @if ($errors->any() && session('edit_driver_id') == $driver->id)
+                        <div data-edit-driver-error="{{ $driver->id }}" hidden></div>
+
+                        <div class="alert alert-danger">
+                            <strong>Please check the following:</strong>
+                            <ul class="mb-0 mt-2">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
 
                         <h6>Personal Information</h6>
 
@@ -349,21 +363,48 @@
                         </p>
 
                         <div class="mb-3">
-                            <label class="form-label">New Password</label>
-                            <input type="password"
-                                   name="password"
-                                   class="form-control"
-                                   minlength="8"
-                                   autocomplete="new-password">
-                        </div>
+    <label class="form-label">New Password</label>
+
+    <div class="input-group">
+        <input
+            type="password"
+            name="password"
+            class="form-control"
+            placeholder="Leave blank to keep current password"
+            data-password-input
+        >
+
+        <button
+            class="btn btn-outline-secondary"
+            type="button"
+            data-password-toggle
+        >
+            Show
+        </button>
+    </div>
+</div>
 
                         <div class="mb-3">
-                            <label class="form-label">Confirm New Password</label>
-                            <input type="password"
-                                   name="password_confirmation"
-                                   class="form-control"
-                                   autocomplete="new-password">
-                        </div>
+    <label class="form-label">Confirm New Password</label>
+
+    <div class="input-group">
+        <input
+            type="password"
+            name="password_confirmation"
+            class="form-control"
+            placeholder="Re-enter the new password"
+            data-password-input
+        >
+
+        <button
+            class="btn btn-outline-secondary"
+            type="button"
+            data-password-toggle
+        >
+            Show
+        </button>
+    </div>
+</div>
 
                     </div>
 
@@ -387,6 +428,20 @@
     </div>
 @endforeach
 
+@if (session('edit_driver_id'))
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modalElement = document.getElementById(
+                "edit-driver-{{ session('edit_driver_id') }}"
+            );
+
+            if (modalElement) {
+                const modal = new bootstrap.Modal(modalElement);
+                modal.show();
+            }
+        });
+    </script>
+@endif
 
 </section>
 

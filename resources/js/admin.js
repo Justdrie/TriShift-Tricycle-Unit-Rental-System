@@ -1,4 +1,4 @@
-import { Modal, Offcanvas } from 'bootstrap';
+import { Modal, Offcanvas, Toast } from 'bootstrap';
 
 // Isolated, illustrative records. No requests, localStorage, or database writes.
 const assignments = [];
@@ -97,13 +97,115 @@ const driverValidationFailed = document.querySelector(
     '#driver-validation-failed'
 );
 
-if (driverValidationFailed) {
+$$('[data-password-toggle]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const input = button.parentElement.querySelector(
+            '[data-password-input]'
+        );
+
+        if (!input) return;
+
+        const isPassword = input.type === 'password';
+
+        input.type = isPassword ? 'text' : 'password';
+        button.textContent = isPassword ? 'Hide' : 'Show';
+    });
+});
+
+
+
+const editDriverId = document.querySelector(
+    '[data-edit-driver-error]'
+)?.dataset.editDriverError;
+
+const addDriverFailed = document.querySelector(
+    '#driver-validation-failed'
+);
+
+const tricycleFailed = document.querySelector(
+    '#tricycle-validation-failed'
+);
+
+// Reopen the correct Edit Driver modal.
+if (editDriverId) {
+    const editModal = document.querySelector(
+        '#edit-driver-' + editDriverId
+    );
+
+    if (editModal) {
+        Modal.getOrCreateInstance(editModal).show();
+    }
+}
+
+// Reopen the correct Edit Tricycle modal and show the error toast.
+else if (tricycleFailed) {
+    const unitId = tricycleFailed.dataset.unitId;
+
+    const button = document.querySelector(
+        `[data-edit-unit][data-unit-id="${unitId}"]`
+    );
+
+    const form = document.getElementById('edit-unit-form');
+    const editModal = document.getElementById('edit-unit-dialog');
+
+    if (button && form && editModal) {
+        form.action = button.dataset.updateUrl;
+        form.dataset.unitId = button.dataset.unitId;
+
+        form.querySelector('[name="unit_number"]').value =
+            button.dataset.unitNumber || '';
+
+        form.querySelector('[name="plate_number"]').value =
+            button.dataset.unitPlate || '';
+
+        form.querySelector('[name="model"]').value =
+            button.dataset.unitModel || '';
+
+        form.querySelector('[name="daily_rate"]').value =
+            button.dataset.unitRate || '';
+
+        form.querySelector('[name="status"]').value =
+            button.dataset.unitStatus || 'available';
+
+        Modal.getOrCreateInstance(editModal).show();
+    }
+
+    const toastElement = document.getElementById('tricycle-error-toast');
+    const messageElement = document.getElementById('tricycle-error-message');
+
+    if (toastElement && messageElement) {
+        messageElement.textContent =
+            'This tricycle is currently assigned. Complete or end its assignment before changing its status.';
+
+        Toast.getOrCreateInstance(toastElement, {
+            autohide: true,
+            delay: 5000
+        }).show();
+    }
+}
+
+// Reopen Add Driver only when Add Driver validation fails.
+else if (addDriverFailed) {
     const driverModal = document.querySelector('#driver-dialog');
 
     if (driverModal) {
         Modal.getOrCreateInstance(driverModal).show();
     }
 }
+
+
+const paymentFailed = document.querySelector(
+    '#payment-validation-failed'
+);
+
+if (paymentFailed) {
+    const paymentModal = document.getElementById('payment-dialog');
+
+    if (paymentModal) {
+        Modal.getOrCreateInstance(paymentModal).show();
+    }
+}
+
     let feedbackTimer;
     const notify = (message) => {
         const element = $('#admin-feedback');
@@ -198,16 +300,40 @@ navigate(false);
     $$('.modal').forEach((dialog) => dialog.addEventListener('hidden.bs.modal', () => {
         $$('form', dialog).forEach((form) => { form.reset(); $('.ts-form-message', form).hidden = true; });
     }));
-    $('#assignment-date').addEventListener('input', () => {
+
+    const assignmentDateInput = $('#assignment-date');
+
+if (assignmentDateInput) {
+    assignmentDateInput.addEventListener('input', () => {
         const match = false;
-        $$('[data-admin-page="assignments"] [data-assignment-card]').forEach((card) => { card.hidden = !match; });
+
+        $$('[data-admin-page="assignments"] [data-assignment-card]').forEach((card) => {
+            card.hidden = !match;
+        });
+
         $('#assignment-empty').hidden = match;
     });
-    $('#payment-search').addEventListener('input', () => {
+}
+    
+    const paymentSearchInput = $('#payment-search');
+
+if (paymentSearchInput) {
+    paymentSearchInput.addEventListener('input', () => {
         const rows = $$('[data-payment-row]');
-        rows.forEach((row) => { row.hidden = !normalize(row.textContent).includes(normalize(value('payment-search'))); });
-        $('#payment-empty').hidden = rows.some((row) => !row.hidden);
+
+        rows.forEach((row) => {
+            row.hidden = !normalize(row.textContent).includes(normalize(value('payment-search')));
+        });
+
+        const paymentEmpty = $('#payment-empty');
+
+        if (paymentEmpty) {
+            paymentEmpty.hidden = rows.some((row) => !row.hidden);
+        }
     });
+}
+
+
     // DRIVER SEARCH AND FILTER
 let driverType = 'all';
 
@@ -239,13 +365,20 @@ let driverType = 'all';
     }
 }
 
-$('#driver-search').addEventListener('input', filterDrivers);
+const driverSearchInput = $('#driver-search');
 
-$$('.ts-filter-buttons [data-driver-type]').forEach((button) => {
+if (driverSearchInput) {
+    driverSearchInput.addEventListener('input', filterDrivers);
+}
+
+const driverFilterButtons = $$('.ts-filter-buttons button[data-driver-type]');
+
+driverFilterButtons.forEach((button) => {
     button.addEventListener('click', () => {
+
         driverType = normalize(button.dataset.driverType);
 
-        $$('.ts-filter-buttons [data-driver-type]').forEach((item) => {
+        driverFilterButtons.forEach((item) => {
             const selected = item === button;
 
             item.setAttribute('aria-pressed', String(selected));
@@ -576,6 +709,7 @@ document.addEventListener('click', function (event) {
     if (!form) return;
 
     form.action = button.dataset.updateUrl;
+    form.dataset.unitId = button.dataset.unitId;
 
     form.querySelector('[name="unit_number"]').value =
         button.dataset.unitNumber || '';

@@ -52,19 +52,59 @@
             <small class="text-danger">{{ $message }}</small>
         @enderror
 
-        <x-admin.field label="Password" name="password" type="password" />
-        @error('password')
-            <small class="text-danger">{{ $message }}</small>
-        @enderror
+        <div class="mb-3">
+    <label for="driver-password" class="form-label">Password</label>
 
-        <x-admin.field label="Confirm Password"
-            name="password_confirmation" type="password" />
+    <div class="input-group">
+        <input
+            type="password"
+            name="password"
+            id="driver-password"
+            class="form-control"
+            required
+            data-password-input
+        >
+
+        <button
+            class="btn btn-outline-secondary"
+            type="button"
+            data-password-toggle
+        >
+            Show
+        </button>
+    </div>
+</div>
+
+        <div class="mb-3">
+    <label for="driver-password-confirmation" class="form-label">
+        Confirm Password
+    </label>
+
+    <div class="input-group">
+        <input
+            type="password"
+            name="password_confirmation"
+            id="driver-password-confirmation"
+            class="form-control"
+            required
+            data-password-input
+        >
+
+        <button
+            class="btn btn-outline-secondary"
+            type="button"
+            data-password-toggle
+        >
+            Show
+        </button>
+    </div>
+</div>
 
         <button type="submit" class="btn btn-primary">
             Add Driver
         </button>
     </form>
-    @if($errors->any())
+    @if($errors->any() && session('form_type') === 'add_driver')
     <span id="driver-validation-failed" hidden></span>
 @endif
 </x-admin.dialog>
@@ -150,9 +190,25 @@
     </dl>
 
 </x-admin.dialog>
+
 <x-admin.dialog id="edit-unit-dialog" title="Edit Tricycle">
 
-    <form method="POST" id="edit-unit-form" class="ts-form-stack">
+@if ($errors->any() && session('form_type') === 'edit_tricycle')
+    <div id="tricycle-validation-failed"
+         data-unit-id="{{ session('edit_tricycle_id') }}"
+         hidden></div>
+
+    <div class="alert alert-danger">
+        @foreach ($errors->all() as $error)
+            <div>{{ $error }}</div>
+        @endforeach
+    </div>
+@endif
+
+    <form method="POST"
+      id="edit-unit-form"
+      class="ts-form-stack"
+      data-edit-unit-form>
 
         @csrf
         @method('PUT')
@@ -184,14 +240,11 @@
             step="0.01"
         />
 
-        <x-admin.field
-            label="Status"
-            name="status"
-            type="select"
-        >
-            <option value="available">Available</option>
-            <option value="maintenance">Maintenance</option>
-        </x-admin.field>
+        <x-admin.field label="Status" name="status" type="select">
+    <option value="available">Available</option>
+    <option value="maintenance">Maintenance</option>
+    <option value="assigned">Assigned</option>
+</x-admin.field>
 
         <button type="submit" class="btn btn-primary">
             Save Changes
@@ -202,3 +255,4 @@
 </x-admin.dialog>
 <x-admin.dialog id="archive-dialog" title="Archive Record"><p id="archive-record"></p><p class="ts-muted">Referenced records are archived, never erased. Past assignments, payments and service records remain available.</p><form data-preview-form="archive" class="ts-form-stack"><x-admin.field label="Reason" name="archive-reason" maxlength="250" /><label class="form-check"><input type="checkbox" class="form-check-input" required><span class="form-check-label">Confirm archiving this record.</span></label><button type="submit" class="btn btn-outline-danger">Archive Record</button><p class="ts-form-message" role="status" hidden></p></form></x-admin.dialog>
 <x-admin.dialog id="activity-dialog" title="Activity Details"><h3 id="activity-record"></h3><p class="ts-muted">Administrator: Manager · 23 November 2026</p><p id="activity-change"></p><p class="ts-muted">Read-only sample change history.</p></x-admin.dialog>
+

@@ -37,6 +37,19 @@
     {{-- Fleet Directory --}}
     <x-admin.panel title="Fleet Overview">
 
+        @if ($errors->any() && session('form_type') === 'edit_tricycle')
+    <div id="tricycle-validation-failed" hidden></div>
+
+    <div class="alert alert-danger">
+        <strong>Please check the following:</strong>
+        <ul class="mb-0 mt-2">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
         <div class="ts-directory-filter">
 
             <div>
@@ -138,6 +151,8 @@
                         class="mt-2">
                         @csrf
                         @method('PATCH')
+
+                    
 
                         <button type="submit" class="btn btn-outline-danger w-100">
                             Archive Unit

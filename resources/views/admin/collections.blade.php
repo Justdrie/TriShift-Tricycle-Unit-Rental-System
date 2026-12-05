@@ -38,6 +38,54 @@
         </button>
     </div>
 
+    {{-- DAILY COLLECTION SUMMARY --}}
+<x-admin.panel title="Daily Collection Summary">
+
+    <p class="ts-muted">
+        Review the total rental payments collected for each day.
+    </p>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+
+            <thead>
+                <tr>
+                    <th>Collection Date</th>
+                    <th>Number of Payments</th>
+                    <th>Total Collected</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @forelse($dailyCollections ?? [] as $daily)
+                    <tr>
+                        <td>
+                            {{ $daily->payment_date->format('M d, Y') }}
+                        </td>
+
+                        <td>
+                            {{ $daily->payment_count }}
+                            {{ $daily->payment_count == 1 ? 'Payment' : 'Payments' }}
+                        </td>
+
+                        <td class="fw-semibold">
+                            ₱{{ number_format((float) $daily->total_amount, 2) }}
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="3" class="text-center">
+                            No daily collection records yet.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+
+        </table>
+    </div>
+
+</x-admin.panel>
+
     {{-- PAYMENT HISTORY --}}
     <x-admin.panel title="Recent Payment History">
 
@@ -121,24 +169,45 @@
 
                 <option value="">Select an assignment</option>
 
-                @foreach($paymentAssignments ?? [] as $assignment)
+                @forelse($paymentAssignments ?? [] as $assignment)
                     <option value="{{ $assignment->id }}">
                         {{ $assignment->driver?->user?->name ?? 'Unknown Driver' }}
                         - {{ $assignment->tricycle?->unit_number ?? 'Unknown Unit' }}
+                        | Remaining: ₱{{ number_format($assignment->remaining_balance, 2) }}
                     </option>
-                @endforeach
+                @empty
+                    <option value="" disabled>
+                        No completed assignments with outstanding balances
+                    </option>
+                @endforelse
 
             </x-admin.field>
 
+            
+
             <x-admin.field
-                label="Amount Received (₱)"
-                name="amount"
-                type="number"
-                min="0.01"
-                max="99999999.99"
-                step="0.01"
-                placeholder="Enter payment amount"
-            />
+    label="Amount Received (₱)"
+    name="amount"
+    type="number"
+    min="0.01"
+    max="99999999.99"
+    step="0.01"
+    placeholder="Enter payment amount"
+/>
+
+@error('amount')
+    <div class="alert alert-danger py-2 mt-1">
+        <i class="bi bi-exclamation-circle"></i>
+        {{ $message }}
+    </div>
+@enderror
+
+@error('assignment_id')
+    <div class="alert alert-danger py-2 mt-1">
+        <i class="bi bi-exclamation-circle"></i>
+        {{ $message }}
+    </div>
+@enderror
 
             <x-admin.field
                 label="Payment Date"
@@ -171,5 +240,9 @@
         </form>
 
     </x-admin.dialog>
+
+    @if($errors->has('amount') || $errors->has('assignment_id'))
+    <span id="payment-validation-failed" hidden></span>
+@endif
 
 </section>
