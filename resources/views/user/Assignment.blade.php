@@ -1,6 +1,7 @@
 @extends('layouts.user')
 @php
     $activePage = 'assignments';
+    $today = \Carbon\Carbon::today();
 @endphp
 @section('document-title', 'Assignments')
 @section('page-title', 'Assignments')
@@ -18,20 +19,31 @@
             @php
                 $tricycle = $assignment->tricycle;
                 $unitLabel = $tricycle->unit_number ?? $tricycle->plate_number ?? 'N/A';
-                $startDate = \Carbon\Carbon::parse($assignment->start_date);
-                $endDate = $assignment->expected_return_date ? \Carbon\Carbon::parse($assignment->expected_return_date) : null;
+                $startDate = \Carbon\Carbon::parse($assignment->start_date)->startOfDay();
+                $endDate = $assignment->expected_return_date
+                    ? \Carbon\Carbon::parse($assignment->expected_return_date)->startOfDay()
+                    : $startDate->copy();
+
+                // Effective date used by the period filter so active/upcoming assignments
+                // spanning today or within the current 7-day window remain visible.
+                $isActiveToday = ($assignment->status === 'active') && $today->betweenIncluded($startDate, $endDate);
+                $isUpcomingWithinWeek = $startDate->greaterThanOrEqualTo($today) && $startDate->lessThanOrEqualTo($today->copy()->addDays(7));
+                $filterDate = ($isActiveToday || $isUpcomingWithinWeek) ? $today : $startDate;
             @endphp
 
             <section
                 class="ts-user-card ts-user-assignment-card"
                 aria-labelledby="assigned-tricycle-heading-{{ $assignment->id }}"
                 data-assignment-card
-                data-record-date="{{ $startDate->toDateString() }}"
+                data-record-date="{{ $filterDate->toDateString() }}"
+                data-start-date="{{ $startDate->toDateString() }}"
+                data-end-date="{{ $endDate->toDateString() }}"
+                data-status="{{ $assignment->status ?? 'active' }}"
             >
                 <div class="ts-user-card-heading">
                     <h3 id="assigned-tricycle-heading-{{ $assignment->id }}">Assigned tricycle</h3>
                     <span class="ts-user-badge ts-user-badge-soft">
-                        {{ ucfirst($assignment->status ?? 'Scheduled') }}
+                        {{ ucfirst($assignment->status ?? 'Active') }}
                     </span>
                 </div>
 

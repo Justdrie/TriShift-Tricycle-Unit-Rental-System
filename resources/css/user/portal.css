@@ -172,6 +172,25 @@
     height: 22px;
 }
 
+.ts-user-nav-badge {
+    margin-left: auto;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+}
+
+.ts-user-nav-link.is-active .ts-user-nav-badge {
+    background: var(--ts-user-teal);
+    color: #ffffff;
+}
+
 .ts-user-sign-out {
     position: absolute;
     top: 68%;
@@ -250,6 +269,7 @@
 }
 
 .ts-user-notifications-link {
+    position: relative;
     display: inline-flex;
     padding: 6px;
 }
@@ -258,6 +278,23 @@
     width: 40px;
     height: 40px;
     stroke-width: 1.4;
+}
+
+.ts-user-bell-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #e11d48;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 19px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #edf8f2;
 }
 
 .ts-user-account {
@@ -1107,6 +1144,15 @@
         height: 30px;
     }
 
+    .ts-user-bell-badge {
+        top: 0;
+        right: 0;
+        min-width: 16px;
+        height: 16px;
+        font-size: 10px;
+        line-height: 16px;
+    }
+
     .ts-user-content {
         padding: 38px 28px 0;
     }
@@ -1307,6 +1353,16 @@
     .ts-user-notifications-link .ts-user-icon {
         width: 26px;
         height: 26px;
+    }
+
+    .ts-user-bell-badge {
+        top: 0;
+        right: 0;
+        min-width: 15px;
+        height: 15px;
+        padding: 0 3px;
+        font-size: 9px;
+        line-height: 15px;
     }
 
     .ts-user-content {

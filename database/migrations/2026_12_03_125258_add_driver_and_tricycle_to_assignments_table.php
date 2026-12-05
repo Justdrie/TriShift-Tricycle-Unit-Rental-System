@@ -9,23 +9,32 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('assignments', function (Blueprint $table) {
-            $table->foreignId('driver_id')
-                ->constrained('drivers')
-                ->restrictOnDelete();
+            if (!Schema::hasColumn('assignments', 'driver_id')) {
+                $table->foreignId('driver_id')
+                    ->constrained('drivers')
+                    ->restrictOnDelete();
+            }
 
-            $table->foreignId('tricycle_id')
-                ->constrained('tricycles')
-                ->restrictOnDelete();
+            if (!Schema::hasColumn('assignments', 'tricycle_id')) {
+                $table->foreignId('tricycle_id')
+                    ->constrained('tricycles')
+                    ->restrictOnDelete();
+            }
         });
     }
 
     public function down(): void
     {
         Schema::table('assignments', function (Blueprint $table) {
-            $table->dropForeign(['driver_id']);
-            $table->dropForeign(['tricycle_id']);
+            if (Schema::hasColumn('assignments', 'driver_id')) {
+                $table->dropForeign(['driver_id']);
+                $table->dropColumn('driver_id');
+            }
 
-            $table->dropColumn(['driver_id', 'tricycle_id']);
+            if (Schema::hasColumn('assignments', 'tricycle_id')) {
+                $table->dropForeign(['tricycle_id']);
+                $table->dropColumn('tricycle_id');
+            }
         });
     }
 };

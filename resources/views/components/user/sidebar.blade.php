@@ -23,11 +23,13 @@
             >
                 <x-user.icon :name="$icon" />
                 <span>{{ $label }}</span>
+                @if ($key === 'notifications' && ($unreadCount ?? 0) > 0)
+                    <span class="ts-user-nav-badge">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+                @endif
             </a>
         @endforeach
     </nav>
 
-    
     <form action="{{ route('logout') }}" method="POST">
         @csrf
 
@@ -37,7 +39,6 @@
             <x-user.icon name="logout" />
         </button>
     </form>
-
 
     <span class="ts-user-sidebar-rings" aria-hidden="true"></span>
     <span class="ts-user-sidebar-rule" aria-hidden="true"></span>

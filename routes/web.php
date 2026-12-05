@@ -1,4 +1,3 @@
-
 <?php
 
 use Illuminate\Support\Facades\Route;
@@ -12,12 +11,15 @@ use App\Http\Controllers\User\DashboardController as UserDashboardController;
 use App\Http\Controllers\User\AssignmentController as UserAssignmentController;
 use App\Http\Controllers\User\NotificationController as UserNotificationController;
 use App\Http\Controllers\User\ProfileController as UserProfileController;
+
 // Public pages
 Route::view('/', 'user.Homepage')->name('user.home');
 
 Route::view('/sign-in', 'user.SignIn')
     ->middleware('guest')
     ->name('user.sign-in');
+
+Route::redirect('/login', '/sign-in')->name('login');
 
 // Authentication
 Route::post('/sign-in', [AuthController::class, 'login'])
@@ -37,6 +39,7 @@ Route::middleware(['auth', 'role:driver'])
         Route::get('/assignments', [UserAssignmentController::class, 'index'])->name('assignments');
         Route::get('/payments', [UserPaymentController::class, 'index'])->name('payments'); 
         Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications');
+        Route::post('/notifications/read', [UserNotificationController::class, 'markRead'])->name('notifications.read');
         Route::get('/profile', [UserProfileController::class, 'index'])->name('profile');
         Route::patch('/profile', [UserProfileController::class, 'update'])->name('profile.update');
     });
@@ -66,30 +69,30 @@ Route::middleware(['auth', 'role:admin'])
             ->name('assignments.store');
 
         Route::patch('/assignments/{assignment}/complete', [AssignmentController::class, 'complete'])
-    ->name('assignments.complete');
+            ->name('assignments.complete');
 
-    Route::post('/assignments/swap', [AssignmentController::class, 'swap'])
-    ->name('assignments.swap');
+        Route::post('/assignments/swap', [AssignmentController::class, 'swap'])
+            ->name('assignments.swap');
 
-    // Driver Management
-Route::post('/drivers', [DriverController::class, 'store'])
-    ->name('drivers.store');
+        // Driver Management
+        Route::post('/drivers', [DriverController::class, 'store'])
+            ->name('drivers.store');
 
-Route::get('/drivers/{driver}', [DriverController::class, 'show'])
-    ->name('drivers.show');
+        Route::get('/drivers/{driver}', [DriverController::class, 'show'])
+            ->name('drivers.show');
 
-Route::put('/drivers/{driver}', [DriverController::class, 'update'])
-    ->name('drivers.update');
+        Route::put('/drivers/{driver}', [DriverController::class, 'update'])
+            ->name('drivers.update');
 
-Route::patch('/drivers/{driver}/status', [DriverController::class, 'toggleStatus'])
-    ->name('drivers.status');
+        Route::patch('/drivers/{driver}/status', [DriverController::class, 'toggleStatus'])
+            ->name('drivers.status');
 
-Route::patch('/drivers/{driver}/archive', [DriverController::class, 'archive'])
-    ->name('drivers.archive');
+        Route::patch('/drivers/{driver}/archive', [DriverController::class, 'archive'])
+            ->name('drivers.archive');
 
-Route::patch('/drivers/{driver}/restore', [DriverController::class, 'restore'])
-    ->name('drivers.restore');
+        Route::patch('/drivers/{driver}/restore', [DriverController::class, 'restore'])
+            ->name('drivers.restore');
 
-    Route::post('/collections', [PaymentController::class, 'store'])
-    ->name('collections.store');
+        Route::post('/collections', [PaymentController::class, 'store'])
+            ->name('collections.store');
     });
