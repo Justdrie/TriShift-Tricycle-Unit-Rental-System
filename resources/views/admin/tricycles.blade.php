@@ -1,4 +1,3 @@
-
 <section data-admin-page="tricycles"
     data-title="Tricycles"
     data-description="See the status of each unit and manage rental rates."
@@ -37,18 +36,16 @@
     {{-- Fleet Directory --}}
     <x-admin.panel title="Fleet Overview">
 
-        @if ($errors->any() && session('form_type') === 'edit_tricycle')
-    <div id="tricycle-validation-failed" hidden></div>
-
-    <div class="alert alert-danger">
-        <strong>Please check the following:</strong>
-        <ul class="mb-0 mt-2">
-            @foreach ($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    </div>
-@endif
+        @if ($errors->any() && in_array(session('form_type'), ['add_tricycle', 'edit_tricycle'], true))
+            <div class="alert alert-danger">
+                <strong>Please check the following:</strong>
+                <ul class="mb-0 mt-2">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         <div class="ts-directory-filter">
 
@@ -144,15 +141,12 @@
                         Edit Unit
                     </button>
 
-
                     <form method="POST"
                         action="{{ route('admin.units.archive', $unit->id) }}"
                         onsubmit="return confirm('Are you sure you want to archive this tricycle?');"
                         class="mt-2">
                         @csrf
                         @method('PATCH')
-
-                    
 
                         <button type="submit" class="btn btn-outline-danger w-100">
                             Archive Unit

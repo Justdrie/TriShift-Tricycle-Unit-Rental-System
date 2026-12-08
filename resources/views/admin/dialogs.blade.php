@@ -111,7 +111,21 @@
 
 
 <x-admin.dialog id="profile-dialog" title="Driver Profile"><h3 id="profile-name"></h3><dl class="ts-summary"><div><dt>Type</dt><dd>Regular</dd></div><div><dt>Status</dt><dd>Active</dd></div><div><dt>Contact</dt><dd>Not supplied in sample</dd></div></dl><h3>Assignment history</h3><p id="profile-history" class="ts-muted"></p><button type="button" class="btn btn-outline-danger" data-archive-kind="driver">Archive Driver</button></x-admin.dialog>
+
 <x-admin.dialog id="unit-dialog" title="Add Tricycle">
+    @if ($errors->any() && session('form_type') === 'add_tricycle')
+        <div id="add-tricycle-validation-failed" hidden></div>
+
+        <div class="alert alert-danger">
+            <strong>Please check the following:</strong>
+            <ul class="mb-0 mt-2">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <form method="POST"
           action="{{ route('admin.units.store') }}"
           class="ts-form-stack">
@@ -123,18 +137,21 @@
             name="unit_number"
             maxlength="30"
             placeholder="Unit 04"
+            :value="old('unit_number')"
         />
 
         <x-admin.field
             label="Plate Number"
             name="plate_number"
             maxlength="30"
+            :value="old('plate_number')"
         />
 
         <x-admin.field
             label="Model"
             name="model"
             maxlength="80"
+            :value="old('model')"
         />
 
         <x-admin.field
@@ -144,6 +161,7 @@
             min="0.01"
             max="999999.99"
             step="0.01"
+            :value="old('daily_rate')"
         />
 
         <x-admin.field
@@ -151,8 +169,8 @@
             name="status"
             type="select"
         >
-            <option value="available">Available</option>
-            <option value="maintenance">Maintenance</option>
+            <option value="available" @selected(old('status', 'available') === 'available')>Available</option>
+            <option value="maintenance" @selected(old('status') === 'maintenance')>Maintenance</option>
         </x-admin.field>
 
         <button type="submit" class="btn btn-primary">

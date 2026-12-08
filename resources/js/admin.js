@@ -113,13 +113,16 @@ $$('[data-password-toggle]').forEach((button) => {
 });
 
 
-
 const editDriverId = document.querySelector(
     '[data-edit-driver-error]'
 )?.dataset.editDriverError;
 
 const addDriverFailed = document.querySelector(
     '#driver-validation-failed'
+);
+
+const addTricycleFailed = document.querySelector(
+    '#add-tricycle-validation-failed'
 );
 
 const tricycleFailed = document.querySelector(
@@ -134,6 +137,15 @@ if (editDriverId) {
 
     if (editModal) {
         Modal.getOrCreateInstance(editModal).show();
+    }
+}
+
+// Reopen Add Tricycle when Add Tricycle validation fails.
+else if (addTricycleFailed) {
+    const addUnitModal = document.getElementById('unit-dialog');
+
+    if (addUnitModal) {
+        Modal.getOrCreateInstance(addUnitModal).show();
     }
 }
 
