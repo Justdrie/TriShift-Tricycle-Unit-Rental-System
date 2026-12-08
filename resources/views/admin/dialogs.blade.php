@@ -191,24 +191,26 @@
 
 </x-admin.dialog>
 
+
 <x-admin.dialog id="edit-unit-dialog" title="Edit Tricycle">
 
-@if ($errors->any() && session('form_type') === 'edit_tricycle')
-    <div id="tricycle-validation-failed"
-         data-unit-id="{{ session('edit_tricycle_id') }}"
-         hidden></div>
+    @if ($errors->any() && session('form_type') === 'edit_tricycle')
+        <div id="tricycle-validation-failed"
+             data-unit-id="{{ session('edit_tricycle_id') }}"
+             hidden></div>
 
-    <div class="alert alert-danger">
-        @foreach ($errors->all() as $error)
-            <div>{{ $error }}</div>
-        @endforeach
-    </div>
-@endif
+        <div class="alert alert-danger">
+            @foreach ($errors->all() as $error)
+                <div>{{ $error }}</div>
+            @endforeach
+        </div>
+    @endif
 
     <form method="POST"
-      id="edit-unit-form"
-      class="ts-form-stack"
-      data-edit-unit-form>
+          id="edit-unit-form"
+          action=""
+          class="ts-form-stack"
+          data-edit-unit-form>
 
         @csrf
         @method('PUT')
@@ -240,11 +242,22 @@
             step="0.01"
         />
 
-        <x-admin.field label="Status" name="status" type="select">
-    <option value="available">Available</option>
-    <option value="maintenance">Maintenance</option>
-    <option value="assigned">Assigned</option>
-</x-admin.field>
+        <div class="mb-3">
+            <label for="edit-tricycle-status" class="form-label">
+                Status
+            </label>
+
+            <input
+                type="text"
+                class="form-control"
+                id="edit-tricycle-status"
+                readonly
+            >
+
+            <small class="text-muted">
+                Status is automatically managed by the system.
+            </small>
+        </div>
 
         <button type="submit" class="btn btn-primary">
             Save Changes
@@ -253,6 +266,30 @@
     </form>
 
 </x-admin.dialog>
+
 <x-admin.dialog id="archive-dialog" title="Archive Record"><p id="archive-record"></p><p class="ts-muted">Referenced records are archived, never erased. Past assignments, payments and service records remain available.</p><form data-preview-form="archive" class="ts-form-stack"><x-admin.field label="Reason" name="archive-reason" maxlength="250" /><label class="form-check"><input type="checkbox" class="form-check-input" required><span class="form-check-label">Confirm archiving this record.</span></label><button type="submit" class="btn btn-outline-danger">Archive Record</button><p class="ts-form-message" role="status" hidden></p></form></x-admin.dialog>
 <x-admin.dialog id="activity-dialog" title="Activity Details"><h3 id="activity-record"></h3><p class="ts-muted">Administrator: Manager · 23 November 2026</p><p id="activity-change"></p><p class="ts-muted">Read-only sample change history.</p></x-admin.dialog>
 
+{{-- Tricycle Error Popup --}}
+<div class="toast-container position-fixed top-0 end-0 p-3"
+     style="z-index: 99999;">
+
+    <div id="tricycle-error-toast"
+         class="toast text-bg-danger border-0"
+         role="alert"
+         aria-live="assertive"
+         aria-atomic="true">
+
+        <div class="d-flex">
+            <div class="toast-body" id="tricycle-error-message">
+                This tricycle is currently assigned.
+            </div>
+
+            <button type="button"
+                    class="btn-close btn-close-white me-2 m-auto"
+                    data-bs-dismiss="toast"
+                    aria-label="Close">
+            </button>
+        </div>
+    </div>
+</div>

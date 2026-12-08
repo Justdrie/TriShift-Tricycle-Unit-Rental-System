@@ -7,6 +7,10 @@ use App\Http\Controllers\Admin\DriverController;
 use App\Http\Controllers\Admin\TricycleController;
 use App\Http\Controllers\Admin\AssignmentController;
 use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\MaintenanceController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\ImportController;
+use App\Http\Controllers\Admin\ActivityController;
 
 // Public pages
 Route::view('/', 'user.Homepage')->name('user.home');
@@ -87,4 +91,43 @@ Route::patch('/drivers/{driver}/restore', [DriverController::class, 'restore'])
 
     Route::post('/collections', [PaymentController::class, 'store'])
     ->name('collections.store');
+
+    Route::post('/maintenance', [MaintenanceController::class, 'store'])
+    ->name('maintenance.store');
+
+    Route::patch('/maintenance/{maintenance}/start', [MaintenanceController::class, 'start'])
+    ->name('maintenance.start');
+
+Route::patch('/maintenance/{maintenance}/complete', [MaintenanceController::class, 'complete'])
+    ->name('maintenance.complete');
+
+   // Reports and Summaries
+Route::get('/reports/data', [ReportController::class, 'data'])
+    ->name('reports.data');
+
+Route::get('/reports/export/{type}', [ReportController::class, 'export'])
+    ->name('reports.export');
+
+Route::get('/reports/archives', [ReportController::class, 'archives'])
+    ->name('reports.archives');
+
+Route::get('/reports/archives/{year}/export/{type}', [ReportController::class, 'exportArchive'])
+    ->where('year', '[0-9]{4}')
+    ->name('reports.archives.export');
+
+    // CSV Import
+Route::post('/import/preview', [ImportController::class, 'preview'])
+    ->name('import.preview');
+
+Route::post('/import/confirm', [ImportController::class, 'confirm'])
+    ->name('import.confirm');
+
+Route::get('/import/template/{type}', [ImportController::class, 'template'])
+    ->name('import.template');
+
+    Route::get('/activity/data', [ActivityController::class, 'index'])
+    ->name('activity.data');
+
+    Route::get('/assignments/by-date', [AssignmentController::class, 'byDate'])
+    ->name('assignments.by-date');
     });

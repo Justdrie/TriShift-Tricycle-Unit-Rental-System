@@ -427,103 +427,873 @@ filterDrivers();
     $$('[data-activity-detail]').forEach((button) => button.addEventListener('click', () => {
         $('#activity-record').textContent = button.dataset.record; $('#activity-change').textContent = button.dataset.activityDetail;
     }));
-    function rangeError(prefix) {
-        const invalid = value(`${prefix}-start`) && value(`${prefix}-end`) && value(`${prefix}-start`) > value(`${prefix}-end`);
-        const message = $(`#${prefix}-error`);
-        message.hidden = !invalid; message.textContent = invalid ? 'Start date must be on or before end date.' : '';
-        message.classList.toggle('is-error', Boolean(invalid));
-        return Boolean(invalid);
-    }
-    function inRange(row, prefix) { return (!value(`${prefix}-start`) || row.date >= value(`${prefix}-start`)) && (!value(`${prefix}-end`) || row.date <= value(`${prefix}-end`)); }
-    function filterActivity() {
-        const invalid = rangeError('activity'), rows = $$('[data-activity-row]');
-        rows.forEach((row) => { row.hidden = invalid || !inRange(row.dataset, 'activity') || Boolean(value('activity-account') && row.dataset.account !== value('activity-account')) || Boolean(value('activity-action') && row.dataset.action !== value('activity-action')); });
-        $('#activity-empty').hidden = rows.some((row) => !row.hidden);
-    }
-    ['activity-start', 'activity-end', 'activity-account', 'activity-action'].forEach((id) => document.getElementById(id).addEventListener('input', filterActivity));
-    function reportRows(rows) {
-        if (rangeError('report')) return [];
-        return rows.filter((row) => inRange(row, 'report') && (!value('report-driver') || row.driver === value('report-driver')) && (!value('report-unit') || row.unit === value('report-unit')));
-    }
-    const total = (rows) => rows.reduce((sum, row) => sum + row.amount, 0);
-    function updateReports() {
-        const selectedPayments = reportRows(payments), selectedServices = reportRows(services);
-        $('#report-collections').textContent = $('#report-payment-total').textContent = money(total(selectedPayments));
-        $('#report-maintenance').textContent = $('#report-service-total').textContent = money(total(selectedServices));
-        $('#report-payment-count').textContent = String(selectedPayments.length);
-        $('#report-service-count').textContent = String(selectedServices.length);
-        $('#report-assignments').textContent = String(reportRows(assignments.map((row) => ({ date: row.start.slice(0, 10), driver: row.driver, unit: `Unit ${row.unit}` }))).length);
-        $$('[data-export]').forEach((button) => { button.disabled = rangeError('report'); });
-    }
-    ['report-start', 'report-end', 'report-driver', 'report-unit'].forEach((id) => document.getElementById(id).addEventListener('input', updateReports));
-    function download(filename, rows) {
-        const blob = new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob), link = document.createElement('a');
-        link.href = url; link.download = filename; document.body.append(link); link.click(); link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    $$('[data-export]').forEach((button) => button.addEventListener('click', () => {
-        if (rangeError('report')) return;
-        const rows = reportRows(button.dataset.export === 'payments' ? payments : services);
-        download(`trishift-sample-${button.dataset.export}.csv`, [['Data', 'Date', 'Driver', 'Unit', 'Amount (PHP)', 'Status'], ...rows.map((row) => ['SAMPLE', row.date, row.driver, row.unit, row.amount, row.status])]);
-        notify(`Exported ${rows.length} sample ${button.dataset.export} record(s) for the selected filters.`);
-    }));
 
-    updateReports();
-    let validRows = [], loadVersion = 0;
-    function clearImport(message) {
-        loadVersion++; validRows = []; $('#csv-confirm').disabled = true; $('#csv-preview').replaceChildren();
-        $('#csv-status').textContent = message;
-    }
-    async function previewFile(file) {
-        clearImport('Reading file locally…');
-        const version = loadVersion, type = value('import-type');
-        if (!file) { $('#csv-status').textContent = 'No file selected.'; return; }
-        try {
-            if (!/\.csv$/i.test(file.name)) throw new Error('Choose a .csv file. Excel .xlsx files are not supported.');
-            if (file.size > 1024 * 1024) throw new Error('File exceeds the 1 MB preview limit.');
-            const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-            if (version !== loadVersion) return;
-            const rows = validateCsv(parseCsv(text), type);
-            validRows = rows.filter((row) => row.valid);
-            const fragment = document.createDocumentFragment();
-            rows.forEach((row) => {
-                const tr = document.createElement('tr');
-                [row.row, row.label, row.valid ? 'Valid' : 'Rejected', row.reason].forEach((cell, index) => {
-                    const td = document.createElement(index === 0 ? 'th' : 'td');
-                    if (index === 0) td.scope = 'row';
-                    td.textContent = String(cell); tr.append(td);
-                }); fragment.append(tr);
+
+    // ==========================================
+    // ACTIVITY HISTORY - DATABASE CONNECTED
+    // ==========================================
+
+    const activitySection = document.querySelector(
+        '[data-admin-page="activity"]'
+    );
+
+    if (activitySection) {
+        const activityUrl = activitySection.dataset.activityUrl;
+
+        const startInput = document.getElementById('activity-start');
+        const endInput = document.getElementById('activity-end');
+        const accountInput = document.getElementById('activity-account');
+        const actionInput = document.getElementById('activity-action');
+
+        const errorElement = document.getElementById('activity-error');
+        const rowsContainer = document.getElementById('activity-rows');
+        const emptyMessage = document.getElementById('activity-empty');
+
+        const pagination = document.getElementById('activity-pagination');
+        const pageInfo = document.getElementById('activity-page-info');
+        const previousButton = document.getElementById('activity-previous');
+        const nextButton = document.getElementById('activity-next');
+
+        let currentPage = 1;
+        let lastPage = 1;
+        let activityRequestNumber = 0;
+
+        function showActivityError(message) {
+            if (!errorElement) return;
+
+            errorElement.textContent = message;
+            errorElement.hidden = !message;
+            errorElement.classList.toggle('is-error', Boolean(message));
+        }
+
+        function formatActivityDate(dateValue) {
+            if (!dateValue) return '-';
+
+            const date = new Date(dateValue);
+
+            if (Number.isNaN(date.getTime())) return '-';
+
+            return date.toLocaleString('en-PH', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true,
+                timeZone: 'Asia/Manila'
             });
-            $('#csv-preview').replaceChildren(fragment); $('#csv-confirm').disabled = validRows.length === 0;
-            $('#csv-status').textContent = `${file.name}: ${validRows.length} valid, ${rows.length - validRows.length} rejected. File stays in this browser; nothing is uploaded.`;
+        }
+
+        function getRecordName(log) {
+            const properties = log.properties || {};
+
+            return (
+                properties.unit_number ||
+                properties.driver_name ||
+                properties.name ||
+                properties.username ||
+                properties.receipt_reference ||
+                (
+                    log.subject_type
+                        ? log.subject_type.split('\\').pop() +
+                          (log.subject_id ? ' #' + log.subject_id : '')
+                        : 'General Activity'
+                )
+            );
+        }
+
+        function getActivityDetails(log) {
+            const properties = log.properties || {};
+
+            const details = [
+                log.description || 'No additional description available.'
+            ];
+
+            if (Object.keys(properties).length > 0) {
+                details.push('');
+                details.push('Activity Details:');
+
+                Object.entries(properties).forEach(([key, value]) => {
+                    if (value === null || value === undefined || value === '') {
+                        return;
+                    }
+
+                    const label = key
+                        .replaceAll('_', ' ')
+                        .replace(/\b\w/g, letter => letter.toUpperCase());
+
+                    details.push(`${label}: ${value}`);
+                });
+            }
+
+            return details.join('\n');
+        }
+
+        function populateFilterOptions(filters) {
+            if (accountInput && Array.isArray(filters.administrators)) {
+                const selectedAccount = accountInput.value;
+
+                accountInput.replaceChildren();
+
+                const allOption = document.createElement('option');
+                allOption.value = '';
+                allOption.textContent = 'All administrators';
+                accountInput.appendChild(allOption);
+
+                filters.administrators.forEach(admin => {
+                    const option = document.createElement('option');
+
+                    option.value = String(admin.id);
+                    option.textContent =
+                        admin.name || admin.username || 'Administrator';
+
+                    accountInput.appendChild(option);
+                });
+
+                accountInput.value = selectedAccount;
+            }
+
+            if (actionInput && Array.isArray(filters.actions)) {
+                const selectedAction = actionInput.value;
+
+                actionInput.replaceChildren();
+
+                const allOption = document.createElement('option');
+                allOption.value = '';
+                allOption.textContent = 'All actions';
+                actionInput.appendChild(allOption);
+
+                filters.actions.forEach(action => {
+                    const option = document.createElement('option');
+
+                    option.value = action;
+                    option.textContent = action;
+
+                    actionInput.appendChild(option);
+                });
+
+                actionInput.value = selectedAction;
+            }
+        }
+
+        function renderActivityRows(logs) {
+            rowsContainer.replaceChildren();
+
+            if (!Array.isArray(logs) || logs.length === 0) {
+                emptyMessage.hidden = false;
+                return;
+            }
+
+            emptyMessage.hidden = true;
+
+            logs.forEach(log => {
+                const row = document.createElement('tr');
+
+                const dateCell = document.createElement('th');
+                dateCell.scope = 'row';
+                dateCell.textContent = formatActivityDate(log.created_at);
+
+                const accountCell = document.createElement('td');
+                accountCell.textContent =
+                    log.user?.name ||
+                    log.user?.username ||
+                    'Deleted / Unknown Account';
+
+                const actionCell = document.createElement('td');
+                actionCell.textContent = log.action || '-';
+
+                const recordCell = document.createElement('td');
+
+                const detailButton = document.createElement('button');
+                detailButton.type = 'button';
+                detailButton.className = 'ts-text-button';
+
+                detailButton.textContent = getRecordName(log);
+
+                detailButton.dataset.activityDetail =
+                    getActivityDetails(log);
+
+                detailButton.dataset.record = getRecordName(log);
+
+                detailButton.setAttribute(
+                    'data-bs-toggle',
+                    'modal'
+                );
+
+                detailButton.setAttribute(
+                    'data-bs-target',
+                    '#activity-dialog'
+                );
+
+                recordCell.appendChild(detailButton);
+
+                row.append(
+                    dateCell,
+                    accountCell,
+                    actionCell,
+                    recordCell
+                );
+
+                rowsContainer.appendChild(row);
+            });
+        }
+
+        function updateActivityPagination(data) {
+            currentPage = Number(data.current_page) || 1;
+            lastPage = Number(data.last_page) || 1;
+
+            if (!pagination) return;
+
+            pagination.hidden = lastPage <= 1;
+
+            if (pageInfo) {
+                pageInfo.textContent =
+                    `Page ${currentPage} of ${lastPage} · ` +
+                    `${data.total || 0} total records`;
+            }
+
+            if (previousButton) {
+                previousButton.disabled = currentPage <= 1;
+            }
+
+            if (nextButton) {
+                nextButton.disabled = currentPage >= lastPage;
+            }
+        }
+
+        async function loadActivity(page = 1) {
+            if (!activityUrl) {
+                showActivityError(
+                    'Activity History URL is missing. Check the Blade section.'
+                );
+                return;
+            }
+
+            if (
+                startInput?.value &&
+                endInput?.value &&
+                startInput.value > endInput.value
+            ) {
+                showActivityError(
+                    'Start date must be on or before end date.'
+                );
+                return;
+            }
+
+            const requestNumber = ++activityRequestNumber;
+
+            const url = new URL(activityUrl, window.location.origin);
+
+            url.searchParams.set('page', String(page));
+
+            if (startInput?.value) {
+                url.searchParams.set('start_date', startInput.value);
+            }
+
+            if (endInput?.value) {
+                url.searchParams.set('end_date', endInput.value);
+            }
+
+            if (accountInput?.value) {
+                url.searchParams.set('user_id', accountInput.value);
+            }
+
+            if (actionInput?.value) {
+                url.searchParams.set('action', actionInput.value);
+            }
+
+            showActivityError('');
+
+            rowsContainer.innerHTML = `
+                <tr>
+                    <td colspan="4" class="text-center">
+                        Loading activity records...
+                    </td>
+                </tr>
+            `;
+
+            emptyMessage.hidden = true;
+
+            if (pagination) {
+                pagination.hidden = true;
+            }
+
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    if (data.errors) {
+                        throw new Error(
+                            Object.values(data.errors).flat().join(' ')
+                        );
+                    }
+
+                    throw new Error(
+                        data.message ||
+                        'Unable to retrieve activity records.'
+                    );
+                }
+
+                if (requestNumber !== activityRequestNumber) return;
+
+                if (!data.success || !data.data) {
+                    throw new Error(
+                        data.message ||
+                        'The server returned an invalid response.'
+                    );
+                }
+
+                // Populate administrator and action filters.
+                if (data.filters) {
+                    populateFilterOptions(data.filters);
+                }
+
+                // Laravel paginator records.
+                renderActivityRows(data.data.data || []);
+
+                updateActivityPagination(data.data);
+
+                currentPage = Number(data.data.current_page) || page;
+
+            } catch (error) {
+                if (requestNumber !== activityRequestNumber) return;
+
+                rowsContainer.replaceChildren();
+
+                emptyMessage.hidden = true;
+
+                showActivityError(
+                    error.message ||
+                    'Unable to load Activity History. Please try again.'
+                );
+            }
+        }
+
+        // Date and dropdown filters.
+        [
+            startInput,
+            endInput,
+            accountInput,
+            actionInput
+        ].forEach(input => {
+            if (!input) return;
+
+            input.addEventListener('change', () => {
+                currentPage = 1;
+                loadActivity(1);
+            });
+        });
+
+        // Previous page.
+        if (previousButton) {
+            previousButton.addEventListener('click', () => {
+                if (currentPage > 1) {
+                    loadActivity(currentPage - 1);
+                }
+            });
+        }
+
+        // Next page.
+        if (nextButton) {
+            nextButton.addEventListener('click', () => {
+                if (currentPage < lastPage) {
+                    loadActivity(currentPage + 1);
+                }
+            });
+        }
+
+        // Load initial activity records.
+        loadActivity(1);
+    }
+
+    
+
+// ==========================================
+// REPORTS AND SUMMARIES
+// ==========================================
+
+const reportSection = document.querySelector('[data-admin-page="reports"]');
+
+if (reportSection) {
+    const reportError = document.getElementById('report-error');
+
+    const reportInputs = {
+        start: document.getElementById('report-start'),
+        end: document.getElementById('report-end'),
+        driver: document.getElementById('report-driver'),
+        unit: document.getElementById('report-unit'),
+    };
+
+    const reportDataUrl = reportSection.dataset.reportDataUrl;
+    const reportExportUrl = reportSection.dataset.reportExportUrl;
+    const reportArchivesUrl = reportSection.dataset.reportArchivesUrl;
+    const reportArchiveExportUrl = reportSection.dataset.reportArchiveExportUrl;
+
+    const warningBox = document.getElementById('report-year-end-warning');
+    const warningMessage = document.getElementById('report-year-end-message');
+
+    const archivesError = document.getElementById('report-archives-error');
+    const archivesLoading = document.getElementById('report-archives-loading');
+    const archivesEmpty = document.getElementById('report-archives-empty');
+    const archivesContainer = document.getElementById('report-archives-container');
+    const archivesRows = document.getElementById('report-archives-rows');
+
+    let reportRequestNumber = 0;
+
+    function showReportError(message) {
+        if (!reportError) return;
+
+        reportError.textContent = message;
+        reportError.hidden = !message;
+        reportError.classList.toggle('is-error', Boolean(message));
+    }
+
+    function showArchivesError(message) {
+        if (!archivesError) return;
+
+        archivesError.textContent = message;
+        archivesError.hidden = !message;
+    }
+
+    function getReportFilters() {
+        return {
+            start_date: reportInputs.start?.value || '',
+            end_date: reportInputs.end?.value || '',
+            driver_id: reportInputs.driver?.value || '',
+            tricycle_id: reportInputs.unit?.value || '',
+        };
+    }
+
+    function validateReportDates() {
+        const filters = getReportFilters();
+
+        if (
+            filters.start_date &&
+            filters.end_date &&
+            filters.start_date > filters.end_date
+        ) {
+            showReportError('Start date must be on or before end date.');
+            return false;
+        }
+
+        showReportError('');
+        return true;
+    }
+
+    function buildReportUrl(baseUrl, filters) {
+        const url = new URL(baseUrl, window.location.origin);
+
+        Object.entries(filters).forEach(([key, value]) => {
+            if (value) {
+                url.searchParams.set(key, value);
+            }
+        });
+
+        return url.toString();
+    }
+
+    function formatReportMoney(amount) {
+        return new Intl.NumberFormat('en-PH', {
+            style: 'currency',
+            currency: 'PHP',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        }).format(Number(amount) || 0);
+    }
+
+    function formatArchiveDate(dateValue) {
+        if (!dateValue) return 'Not available';
+
+        const date = new Date(dateValue);
+
+        if (Number.isNaN(date.getTime())) {
+            return 'Not available';
+        }
+
+        return new Intl.DateTimeFormat('en-PH', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'Asia/Manila',
+        }).format(date);
+    }
+
+    function displayYearEndWarning(data) {
+        if (!warningBox || !warningMessage) return;
+
+        const warning = data?.year_end_warning;
+
+        if (!warning) {
+            warningBox.hidden = true;
+            warningMessage.textContent = '';
+            return;
+        }
+
+        warningMessage.textContent = warning.message;
+        warningBox.hidden = false;
+    }
+
+    function displayReportTotals(data) {
+        document.getElementById('report-collections').textContent =
+            formatReportMoney(data.collections?.total);
+
+        document.getElementById('report-maintenance').textContent =
+            formatReportMoney(data.maintenance?.total);
+
+        document.getElementById('report-assignments').textContent =
+            String(data.assignments?.count ?? 0);
+
+        document.getElementById('report-payment-count').textContent =
+            String(data.collections?.count ?? 0);
+
+        document.getElementById('report-payment-total').textContent =
+            formatReportMoney(data.collections?.total);
+
+        document.getElementById('report-service-count').textContent =
+            String(data.maintenance?.count ?? 0);
+
+        document.getElementById('report-service-total').textContent =
+            formatReportMoney(data.maintenance?.total);
+
+        displayYearEndWarning(data);
+    }
+
+    function getServerErrorMessage(data) {
+        if (data?.errors) {
+            return Object.values(data.errors)
+                .flat()
+                .join(' ');
+        }
+
+        return data?.message || 'Something went wrong while processing the report.';
+    }
+
+    async function updateReports() {
+        if (!validateReportDates()) return;
+
+        if (!reportDataUrl) {
+            showReportError('The report data URL is missing. Please check the Reports Blade section.');
+            return;
+        }
+
+        const requestNumber = ++reportRequestNumber;
+
+        try {
+            const filters = getReportFilters();
+            const url = buildReportUrl(reportDataUrl, filters);
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(getServerErrorMessage(data));
+            }
+
+            if (requestNumber !== reportRequestNumber) return;
+
+            displayReportTotals(data);
+            showReportError('');
+
         } catch (error) {
-            if (version !== loadVersion) return;
-            clearImport(error instanceof TypeError ? 'File must be valid UTF-8 text.' : error.message);
+            if (requestNumber !== reportRequestNumber) return;
+
+            showReportError(
+                error.message || 'Unable to load report data. Please try again.'
+            );
         }
     }
-    $('#csv-file').addEventListener('change', (event) => previewFile(event.target.files[0]));
-    $('#import-type').addEventListener('change', () => {
-        $('#csv-file').value = '';
-        clearImport('Record type changed. Select a CSV to validate.');
-        $('#csv-help').textContent = value('import-type') === 'drivers' ? 'Required columns: name, contact, type (Regular or Substitute).' : 'Required columns: unit, plate, model, rate, status (Available or Maintenance).';
+
+    async function exportReport(type) {
+        if (!validateReportDates()) return;
+
+        if (!reportExportUrl) {
+            showReportError('The report export URL is missing. Please check the Reports Blade section.');
+            return;
+        }
+
+        const button = reportSection.querySelector(`[data-export="${type}"]`);
+
+        try {
+            showReportError('');
+
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'Preparing...';
+            }
+
+            const filters = getReportFilters();
+
+            const exportUrl = reportExportUrl.replace(
+                'TYPE_PLACEHOLDER',
+                encodeURIComponent(type)
+            );
+
+            const url = buildReportUrl(exportUrl, filters);
+
+            const response = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'text/csv, application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            if (!response.ok) {
+                const data = await response.json();
+                throw new Error(getServerErrorMessage(data));
+            }
+
+            const blob = await response.blob();
+
+            const downloadUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = downloadUrl;
+            link.download = type === 'payments'
+                ? 'trishift-rental-collections.csv'
+                : 'trishift-maintenance-costs.csv';
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            URL.revokeObjectURL(downloadUrl);
+
+            if (typeof notify === 'function') {
+                notify('Report exported successfully.');
+            }
+
+        } catch (error) {
+            showReportError(
+                error.message || 'Unable to export the report. Please try again.'
+            );
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = 'Download CSV';
+            }
+        }
+    }
+
+    /**
+     * Download a CSV belonging to a specific archived year.
+     */
+    async function exportArchivedReport(year, type, button) {
+        if (!reportArchiveExportUrl) {
+            showArchivesError('The archived report export URL is missing.');
+            return;
+        }
+
+        const originalText = button.textContent;
+
+        try {
+            showArchivesError('');
+
+            button.disabled = true;
+            button.textContent = 'Preparing...';
+
+            const exportUrl = reportArchiveExportUrl
+                .replace('YEAR_PLACEHOLDER', encodeURIComponent(year))
+                .replace('TYPE_PLACEHOLDER', encodeURIComponent(type));
+
+            const response = await fetch(exportUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'text/csv, application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            if (!response.ok) {
+                const contentType = response.headers.get('content-type') || '';
+
+                if (contentType.includes('application/json')) {
+                    const data = await response.json();
+                    throw new Error(getServerErrorMessage(data));
+                }
+
+                throw new Error('Unable to download this archived report.');
+            }
+
+            const blob = await response.blob();
+
+            const downloadUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+
+            link.href = downloadUrl;
+            link.download = type === 'payments'
+                ? `trishift-rental-collections-${year}.csv`
+                : `trishift-maintenance-costs-${year}.csv`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            URL.revokeObjectURL(downloadUrl);
+
+            if (typeof notify === 'function') {
+                notify(`${year} archived report downloaded successfully.`);
+            }
+
+        } catch (error) {
+            showArchivesError(
+                error.message || 'Unable to download the archived report.'
+            );
+        } finally {
+            button.disabled = false;
+            button.textContent = originalText;
+        }
+    }
+
+    /**
+     * Display archived financial years in the table.
+     */
+    function displayArchives(archives) {
+        if (!archivesRows) return;
+
+        archivesRows.replaceChildren();
+
+        if (!Array.isArray(archives) || archives.length === 0) {
+            if (archivesContainer) archivesContainer.hidden = true;
+            if (archivesEmpty) archivesEmpty.hidden = false;
+            return;
+        }
+
+        if (archivesEmpty) archivesEmpty.hidden = true;
+        if (archivesContainer) archivesContainer.hidden = false;
+
+        archives.forEach((archive) => {
+            const row = document.createElement('tr');
+
+            const values = [
+                archive.year,
+                formatReportMoney(archive.total_collections),
+                formatReportMoney(archive.total_maintenance_cost),
+                archive.payment_count ?? 0,
+                archive.maintenance_count ?? 0,
+                formatArchiveDate(archive.archived_at),
+            ];
+
+            values.forEach((value) => {
+                const cell = document.createElement('td');
+                cell.textContent = String(value);
+                row.appendChild(cell);
+            });
+
+            const downloadCell = document.createElement('td');
+            downloadCell.className = 'd-flex flex-wrap gap-2';
+
+            const paymentsButton = document.createElement('button');
+            paymentsButton.type = 'button';
+            paymentsButton.className = 'ts-text-button';
+            paymentsButton.textContent = 'Collections CSV';
+
+            paymentsButton.addEventListener('click', () => {
+                exportArchivedReport(
+                    archive.year,
+                    'payments',
+                    paymentsButton
+                );
+            });
+
+            const servicesButton = document.createElement('button');
+            servicesButton.type = 'button';
+            servicesButton.className = 'ts-text-button';
+            servicesButton.textContent = 'Maintenance CSV';
+
+            servicesButton.addEventListener('click', () => {
+                exportArchivedReport(
+                    archive.year,
+                    'services',
+                    servicesButton
+                );
+            });
+
+            downloadCell.append(paymentsButton, servicesButton);
+            row.appendChild(downloadCell);
+
+            archivesRows.appendChild(row);
+        });
+    }
+
+    /**
+     * Retrieve archived financial years from Laravel.
+     */
+    async function loadArchives() {
+        if (!reportArchivesUrl) {
+            showArchivesError('The archived reports URL is missing.');
+            if (archivesLoading) archivesLoading.hidden = true;
+            return;
+        }
+
+        try {
+            showArchivesError('');
+
+            if (archivesLoading) archivesLoading.hidden = false;
+            if (archivesEmpty) archivesEmpty.hidden = true;
+            if (archivesContainer) archivesContainer.hidden = true;
+
+            const response = await fetch(reportArchivesUrl, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(getServerErrorMessage(data));
+            }
+
+            displayArchives(data.archives);
+
+        } catch (error) {
+            showArchivesError(
+                error.message || 'Unable to load archived financial years.'
+            );
+        } finally {
+            if (archivesLoading) archivesLoading.hidden = true;
+        }
+    }
+
+    // Update totals whenever a filter changes.
+    Object.values(reportInputs).forEach((input) => {
+        if (!input) return;
+
+        input.addEventListener('change', updateReports);
+        input.addEventListener('input', updateReports);
     });
-    const dropzone = $('#csv-dropzone');
-    ['dragenter', 'dragover'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.add('is-dragging'); }));
-    ['dragleave', 'drop'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.remove('is-dragging'); }));
-    dropzone.addEventListener('drop', (event) => {
-        if (event.dataTransfer.files.length !== 1) { clearImport('Choose exactly one CSV file.'); return; }
-        $('#csv-file').value = ''; previewFile(event.dataTransfer.files[0]);
+
+    // Handle current-period CSV export buttons.
+    reportSection.querySelectorAll('[data-export]').forEach((button) => {
+        button.addEventListener('click', () => {
+            exportReport(button.dataset.export);
+        });
     });
-    $('#csv-template').addEventListener('click', () => {
-        const isDriver = value('import-type') === 'drivers';
-        download(`trishift-${isDriver ? 'drivers' : 'tricycles'}-template.csv`, isDriver ? [['name', 'contact', 'type'], ['Example Driver', '09000000000', 'Substitute']] : [['unit', 'plate', 'model', 'rate', 'status'], ['Unit 04', 'EXAMPLE-04', 'Example model', '350', 'Available']]);
-    });
-    $('#csv-confirm').addEventListener('click', () => {
-        if (!validRows.length) return;
-        notify(`Validation completed for ${validRows.length} valid row(s). No records were imported. Importing is not available yet.`);
-        $('#csv-status').textContent = `${validRows.length} valid row(s) validated. Importing is not available yet; nothing was imported.`;
-    });
+
+    // Load initial report totals and archived financial years.
+    updateReports();
+    loadArchives();
+}
+
+
 }
 
 if (typeof document !== 'undefined' && document.body.classList.contains('ts-admin')) initializeAdmin();
@@ -698,7 +1468,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 
-// Edit tricycle information
+
+// EDIT TRICYCLE INFORMATION
 document.addEventListener('click', function (event) {
     const button = event.target.closest('[data-edit-unit]');
 
@@ -723,6 +1494,671 @@ document.addEventListener('click', function (event) {
     form.querySelector('[name="daily_rate"]').value =
         button.dataset.unitRate || '';
 
-    form.querySelector('[name="status"]').value =
-        button.dataset.unitStatus || 'available';
+    // Display current status as read-only
+    const statusField = document.getElementById('edit-tricycle-status');
+
+    if (statusField) {
+        statusField.value =
+            button.dataset.unitStatus || 'available';
+    }
 });
+
+
+
+// MAINTENANCE: SHOW OTHER REASON FIELD
+document.addEventListener('change', function (event) {
+    if (event.target.name !== 'service_type') return;
+
+    const otherReasonContainer = document.getElementById(
+        'maintenance-other-reason'
+    );
+
+    if (!otherReasonContainer) return;
+
+    const otherReasonInput = otherReasonContainer.querySelector(
+        '[name="other_reason"]'
+    );
+
+    const isOther = event.target.value === 'other';
+
+    otherReasonContainer.hidden = !isOther;
+
+    if (otherReasonInput) {
+        otherReasonInput.required = isOther;
+
+        if (!isOther) {
+            otherReasonInput.value = '';
+        }
+    }
+});
+
+// MAINTENANCE: REOPEN MODAL AFTER VALIDATION ERROR
+function reopenMaintenanceModal() {
+    const failed = document.getElementById(
+        'maintenance-validation-failed'
+    );
+
+    if (!failed) return;
+
+    sessionStorage.setItem('active_admin_page', '#maintenance');
+
+    const modal = document.getElementById('maintenance-dialog');
+
+    if (modal) {
+        Modal.getOrCreateInstance(modal).show();
+    }
+
+    const serviceType = document.querySelector(
+        '#maintenance-dialog [name="service_type"]'
+    );
+
+    if (serviceType) {
+        serviceType.dispatchEvent(new Event('change', {
+            bubbles: true
+        }));
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener(
+        'DOMContentLoaded',
+        reopenMaintenanceModal
+    );
+} else {
+    reopenMaintenanceModal();
+}
+
+
+// ======================================================
+// CSV IMPORT
+// ======================================================
+
+
+// ======================================================
+// CSV IMPORT - BACKEND CONNECTED
+// ======================================================
+
+(() => {
+    const section = document.querySelector('[data-admin-page="import"]');
+
+    if (!section) return;
+
+    const fileInput = document.getElementById('csv-file');
+    const typeInput = document.getElementById('import-type');
+    const previewBody = document.getElementById('csv-preview');
+    const confirmButton = document.getElementById('csv-confirm');
+    const templateButton = document.getElementById('csv-template');
+    const statusText = document.getElementById('csv-status');
+    const dropzone = document.getElementById('csv-dropzone');
+
+    const previewUrl = section.dataset.importPreviewUrl;
+    const confirmUrl = section.dataset.importConfirmUrl;
+    const csrfToken = section.dataset.csrfToken;
+
+    let validCount = 0;
+    let previewToken = null;
+    let previewReady = false;
+    let previewRequestNumber = 0;
+
+    if (
+        !fileInput ||
+        !typeInput ||
+        !previewBody ||
+        !confirmButton ||
+        !statusText ||
+        !previewUrl ||
+        !confirmUrl ||
+        !csrfToken
+    ) {
+        console.error('CSV import elements or route URLs are missing.');
+        return;
+    }
+
+    function setStatus(message, isError = false) {
+        statusText.textContent = message;
+        statusText.classList.toggle('text-danger', isError);
+        statusText.classList.toggle('text-success', !isError);
+    }
+
+    function resetPreview() {
+        previewRequestNumber++;
+        previewBody.replaceChildren();
+        confirmButton.disabled = true;
+        validCount = 0;
+        previewToken = null;
+        previewReady = false;
+    }
+
+    function addPreviewRow(row) {
+        const tr = document.createElement('tr');
+
+        const recordData = row.data || {};
+
+        const recordLabel = typeInput.value === 'drivers'
+            ? recordData.name
+            : recordData.unit_number;
+
+        const values = [
+            row.row_number,
+            recordLabel || 'Invalid record',
+            row.valid ? 'Valid' : 'Invalid',
+            row.reason || ''
+        ];
+
+        values.forEach((cell, index) => {
+            const td = document.createElement(index === 0 ? 'th' : 'td');
+
+            if (index === 0) {
+                td.scope = 'row';
+            }
+
+            td.textContent = String(cell ?? '');
+
+            if (index === 2) {
+                td.classList.add(
+                    row.valid ? 'text-success' : 'text-danger',
+                    'fw-semibold'
+                );
+            }
+
+            tr.appendChild(td);
+        });
+
+        previewBody.appendChild(tr);
+    }
+
+    async function readError(response) {
+        try {
+            const data = await response.json();
+
+            if (data.errors) {
+                return Object.values(data.errors).flat().join(' ');
+            }
+
+            return data.message || 'Something went wrong. Please try again.';
+        } catch {
+            return 'The server returned an unexpected response.';
+        }
+    }
+
+    async function previewCsv() {
+        resetPreview();
+
+        const requestNumber = previewRequestNumber;
+        const file = fileInput.files[0];
+
+        if (!file) {
+            setStatus('No file selected. Choose a CSV to preview its records.');
+            return;
+        }
+
+        if (!file.name.toLowerCase().endsWith('.csv')) {
+            setStatus('Please select a CSV file.', true);
+            fileInput.value = '';
+            return;
+        }
+
+        if (file.size > 1024 * 1024) {
+            setStatus('The CSV file exceeds the 1 MB limit.', true);
+            fileInput.value = '';
+            return;
+        }
+
+        const formData = new FormData();
+
+        // Must match ImportController::preview()
+        formData.append('import_type', typeInput.value);
+        formData.append('file', file);
+
+        confirmButton.disabled = true;
+        setStatus('Uploading and validating CSV records...');
+
+        try {
+            const response = await fetch(previewUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(await readError(response));
+            }
+
+            const data = await response.json();
+
+            // Ignore an outdated response if the user changed the file/type.
+            if (requestNumber !== previewRequestNumber) return;
+
+            if (!Array.isArray(data.rows) || !data.token) {
+                throw new Error('The server returned an invalid preview response.');
+            }
+
+            data.rows.forEach(addPreviewRow);
+
+            validCount = Number(data.valid) || 0;
+            const invalidCount = Number(data.invalid) || 0;
+
+            previewToken = data.token;
+            previewReady = validCount > 0;
+
+            confirmButton.disabled = !previewReady;
+
+            setStatus(
+                `Preview complete: ${validCount} valid record(s), ` +
+                `${invalidCount} invalid record(s).`
+            );
+
+            if (!previewReady) {
+                previewToken = null;
+                setStatus(
+                    'No valid records found. Correct the CSV and upload it again.',
+                    true
+                );
+            }
+
+        } catch (error) {
+            if (requestNumber !== previewRequestNumber) return;
+
+            resetPreview();
+            setStatus(error.message, true);
+        }
+    }
+
+    async function confirmImport() {
+        if (!previewReady || validCount < 1 || !previewToken) {
+            setStatus('Please preview a valid CSV file before confirming.', true);
+            return;
+        }
+
+        const confirmed = window.confirm(
+            `Import ${validCount} valid record(s)? Invalid records will be skipped.`
+        );
+
+        if (!confirmed) return;
+
+        confirmButton.disabled = true;
+        fileInput.disabled = true;
+        typeInput.disabled = true;
+
+        setStatus('Importing records. Please wait...');
+
+        try {
+            const formData = new FormData();
+
+            // confirm() requires this preview token.
+            formData.append('token', previewToken);
+
+            const response = await fetch(confirmUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json'
+                },
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error(await readError(response));
+            }
+
+            const data = await response.json();
+
+            const importedCount = Number(data.imported) || 0;
+
+            // ImportController returns temporary_passwords.
+            const credentials = Array.isArray(data.temporary_passwords)
+                ? data.temporary_passwords
+                : [];
+
+            let message =
+                `${data.message || 'Import completed.'} ` +
+                `${importedCount} record(s) imported successfully.`;
+
+            previewReady = false;
+            validCount = 0;
+            previewToken = null;
+            previewBody.replaceChildren();
+            fileInput.value = '';
+
+            if (credentials.length > 0) {
+                const header = [
+                    'Name',
+                    'Username',
+                    'Temporary Password'
+                ];
+
+                const rows = credentials.map(account => [
+                    account.name,
+                    account.username,
+                    account.temporary_password
+                ]);
+
+                const escapeCsv = value =>
+                    `"${String(value ?? '').replace(/"/g, '""')}"`;
+
+                const csvContent = '\uFEFF' + [
+                    header.map(escapeCsv).join(','),
+                    ...rows.map(row => row.map(escapeCsv).join(','))
+                ].join('\r\n');
+
+                const blob = new Blob([csvContent], {
+                    type: 'text/csv;charset=utf-8;'
+                });
+
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+
+                link.href = url;
+                link.download = 'trishift-temporary-driver-credentials.csv';
+
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+
+                URL.revokeObjectURL(url);
+
+                message +=
+                    ' A temporary credentials CSV has been downloaded. ' +
+                    'Keep it secure and provide each driver with their own credentials.';
+
+                window.alert(message);
+
+            } else {
+                window.alert(message);
+            }
+
+            setStatus(message);
+
+        } catch (error) {
+            setStatus(error.message, true);
+
+        } finally {
+            fileInput.disabled = false;
+            typeInput.disabled = false;
+            confirmButton.disabled = true;
+        }
+    }
+
+    function downloadTemplate() {
+        const templates = {
+            drivers:
+                'name,username,email,contact,type\n' +
+                'Juan Dela Cruz,juandc,juan@example.com,09123456789,Regular\n' +
+                'Pedro Santos,pedrosantos,pedro@example.com,09987654321,Substitute',
+
+            tricycles:
+                'unit_number,plate_number,model,daily_rate\n' +
+                'TRI-001,ABC1234,TVS King,500\n' +
+                'TRI-002,XYZ5678,Piaggio Ape,450'
+        };
+
+        const content = '\uFEFF' + templates[typeInput.value];
+
+        const blob = new Blob([content], {
+            type: 'text/csv;charset=utf-8;'
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = `${typeInput.value}-import-template.csv`;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        URL.revokeObjectURL(url);
+    }
+
+    fileInput.addEventListener('change', previewCsv);
+
+    typeInput.addEventListener('change', () => {
+        fileInput.value = '';
+        resetPreview();
+
+        setStatus('Import type changed. Choose a CSV file to preview.');
+
+        const help = document.getElementById('csv-help');
+
+        if (help) {
+            help.textContent = typeInput.value === 'drivers'
+                ? 'Required columns: name, username, email, contact, type (Regular or Substitute).'
+                : 'Required columns: unit_number, plate_number, model, daily_rate.';
+        }
+    });
+
+    confirmButton.addEventListener('click', confirmImport);
+
+    if (templateButton) {
+        templateButton.addEventListener('click', downloadTemplate);
+    }
+
+    if (dropzone) {
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, event => {
+                event.preventDefault();
+                dropzone.classList.add('is-dragging');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, event => {
+                event.preventDefault();
+                dropzone.classList.remove('is-dragging');
+            });
+        });
+
+        dropzone.addEventListener('drop', event => {
+            const files = event.dataTransfer.files;
+
+            if (files.length !== 1) {
+                fileInput.value = '';
+                resetPreview();
+                setStatus('Choose exactly one CSV file.', true);
+                return;
+            }
+
+            try {
+                const transfer = new DataTransfer();
+                transfer.items.add(files[0]);
+                fileInput.files = transfer.files;
+                fileInput.dispatchEvent(new Event('change', {
+                    bubbles: true
+                }));
+            } catch {
+                setStatus(
+                    'Unable to read the dropped file. Please click to select it instead.',
+                    true
+                );
+            }
+        });
+    }
+})();
+
+
+/* ==========================================
+   DAILY ASSIGNMENT DATE SEARCH
+========================================== */
+(() => {
+    const section = document.querySelector(
+        '[data-admin-page="assignments"]'
+    );
+
+    if (!section) return;
+
+    const dateInput = document.getElementById('assignment-date');
+    const clearButton = document.getElementById('clear-assignment-date');
+    const resultMessage = document.getElementById('assignment-date-result');
+    const rowsContainer = document.getElementById('assignment-rows');
+
+    if (!dateInput || !clearButton || !resultMessage || !rowsContainer) {
+        return;
+    }
+
+    const searchUrl = section.dataset.assignmentDateUrl;
+    const originalRows = rowsContainer.innerHTML;
+
+    let requestNumber = 0;
+
+    function createCell(text) {
+        const cell = document.createElement('td');
+        cell.textContent = text ?? '—';
+        return cell;
+    }
+
+    function showEmptyMessage(message) {
+        rowsContainer.replaceChildren();
+
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+
+        cell.colSpan = 8;
+        cell.className = 'text-center';
+        cell.textContent = message;
+
+        row.appendChild(cell);
+        rowsContainer.appendChild(row);
+    }
+
+    function renderAssignments(assignments) {
+        rowsContainer.replaceChildren();
+
+        if (!assignments.length) {
+            showEmptyMessage('No assignments were found for this date.');
+            return;
+        }
+
+        assignments.forEach((assignment) => {
+            const row = document.createElement('tr');
+
+            row.appendChild(createCell(assignment.driver_name));
+            row.appendChild(createCell(
+                `${assignment.tricycle} (${assignment.plate_number})`
+            ));
+            row.appendChild(createCell(assignment.start_date));
+            row.appendChild(createCell(assignment.expected_return_date));
+            row.appendChild(createCell(`₱${assignment.daily_rate}`));
+
+            const statusCell = document.createElement('td');
+            const statusBadge = document.createElement('span');
+
+            statusBadge.className = 'badge ' +
+                (assignment.status === 'active'
+                    ? 'bg-success'
+                    : 'bg-primary');
+
+            statusBadge.textContent = assignment.status
+                ? assignment.status.charAt(0).toUpperCase() +
+                  assignment.status.slice(1)
+                : 'Unknown';
+
+            statusCell.appendChild(statusBadge);
+            row.appendChild(statusCell);
+
+            // Historical search is read-only.
+            row.appendChild(createCell('Historical record'));
+
+            // Display driver swap history.
+            const swapCell = document.createElement('td');
+            const swaps = assignment.swap_history || [];
+
+            if (swaps.length) {
+                swaps.forEach((swap) => {
+                    const item = document.createElement('div');
+                    item.className = 'mb-2';
+
+                    const drivers = document.createElement('strong');
+                    drivers.textContent =
+                        `${swap.previous_driver} → ${swap.replacement_driver}`;
+
+                    const date = document.createElement('div');
+                    date.className = 'ts-muted';
+                    date.textContent = swap.swap_date;
+
+                    item.appendChild(drivers);
+                    item.appendChild(date);
+
+                    if (swap.reason) {
+                        const reason = document.createElement('small');
+                        reason.textContent = swap.reason;
+                        item.appendChild(reason);
+                    }
+
+                    swapCell.appendChild(item);
+                });
+            } else {
+                swapCell.textContent = 'No swaps';
+            }
+
+            row.appendChild(swapCell);
+            rowsContainer.appendChild(row);
+        });
+    }
+
+    async function searchAssignments() {
+        const selectedDate = dateInput.value;
+
+        if (!selectedDate) return;
+
+        if (!searchUrl) {
+            resultMessage.textContent = 'Assignment search URL is missing.';
+            return;
+        }
+
+        const currentRequest = ++requestNumber;
+
+        resultMessage.textContent = 'Searching assignments...';
+
+        try {
+            const url = new URL(searchUrl, window.location.origin);
+            url.searchParams.set('date', selectedDate);
+
+            const response = await fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            const data = await response.json();
+
+            if (currentRequest !== requestNumber) return;
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || 'Unable to search assignments.');
+            }
+
+            renderAssignments(data.data || []);
+
+            const count = data.count || 0;
+
+            resultMessage.textContent =
+                `${count} assignment record(s) found for ${selectedDate}.`;
+
+        } catch (error) {
+            if (currentRequest !== requestNumber) return;
+
+            showEmptyMessage('Unable to load assignment records.');
+            resultMessage.textContent =
+                error.message || 'An error occurred while searching.';
+        }
+    }
+
+    dateInput.addEventListener('change', searchAssignments);
+
+    clearButton.addEventListener('click', () => {
+        requestNumber++;
+
+        dateInput.value = '';
+        rowsContainer.innerHTML = originalRows;
+
+        resultMessage.textContent =
+            'Select a date to see which drivers were assigned to each tricycle.';
+    });
+})();

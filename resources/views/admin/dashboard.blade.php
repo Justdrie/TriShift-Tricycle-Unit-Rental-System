@@ -4,10 +4,9 @@
          data-description="Here is a quick overview of today's operations.">
 
     {{-- QUICK ACTIONS --}}
-    <div class="ts-toolbar">
+    <div class="ts-toolbar justify-content-end">
         <a class="btn btn-primary" href="#assignments">+ Assign Driver</a>
         <a class="btn btn-soft" href="#collections">₱ Record Payment</a>
-        <a class="btn btn-white" href="#maintenance">+ Add Maintenance</a>
     </div>
 
     {{-- DASHBOARD METRICS --}}

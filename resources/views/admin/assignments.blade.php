@@ -1,8 +1,11 @@
 
-<section data-admin-page="assignments"
-         data-title="Daily Assignments"
-         data-description="Manage tricycles, drivers and operating times."
-         hidden>
+<section
+    data-admin-page="assignments"
+    data-title="Daily Assignments"
+    data-description="Manage tricycles, drivers and operating times."
+    data-assignment-date-url="{{ route('admin.assignments.by-date') }}"
+    hidden
+>
 
     <div class="ts-toolbar justify-content-end">
     <button class="btn btn-primary"
@@ -21,10 +24,27 @@
 </div>
 <x-admin.panel title="Assignment Board">
 
-    <div class="ts-inline-filter">
-        <label for="assignment-date">Schedule date</label>
-        <input class="form-control" id="assignment-date" type="date">
-    </div>
+   <div class="ts-inline-filter">
+    <label for="assignment-date">Search assignments for a date</label>
+
+    <input
+        class="form-control"
+        id="assignment-date"
+        type="date"
+    >
+
+    <button
+        type="button"
+        class="btn btn-soft"
+        id="clear-assignment-date"
+    >
+        Clear Date
+    </button>
+</div>
+
+<p id="assignment-date-result" class="ts-muted mt-2" aria-live="polite">
+    Select a date to see which drivers were assigned to each tricycle.
+</p>
 
     @if($assignments->isEmpty())
 
@@ -34,7 +54,12 @@
 
     @else
 
-        <div class="table-responsive">
+        <div
+    class="table-responsive assignment-board-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Scrollable daily assignment records"
+>
             <table class="table align-middle">
                 <thead>
                     <tr>
@@ -49,7 +74,7 @@
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody id="assignment-rows">
                     @foreach($assignments as $assignment)
                         <tr>
                             <td>
