@@ -109,21 +109,37 @@ function setupFilters() {
         announce(`${rows.filter((row) => !row.hidden).length} payments shown.`);
     };
 
+    const filterAssignments = (selected, shouldAnnounce = true) => {
+        const cards = [...document.querySelectorAll('[data-assignment-card]')];
+        const empty = document.querySelector('[data-assignment-empty]');
+
+        cards.forEach((card) => {
+            card.hidden = !matchesPeriod(card.dataset.recordDate, selected);
+        });
+
+        const anyVisible = cards.some((card) => !card.hidden);
+        if (empty) {
+            empty.hidden = anyVisible;
+        }
+
+        if (shouldAnnounce) {
+            announce(anyVisible ? 'Your assignments are shown.' : 'No assignment for this period.');
+        }
+    };
+
     search?.addEventListener('input', filterPayments);
 
     document.querySelectorAll('[data-period-filter]').forEach((form) => {
+        if (form.dataset.filterTarget === 'assignments') {
+            filterAssignments(form.elements.period.value, false);
+        }
+
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             const selected = form.elements.period.value;
 
             if (form.dataset.filterTarget === 'assignments') {
-                const card = document.querySelector('[data-assignment-card]');
-                const empty = document.querySelector('[data-assignment-empty]');
-                const visible = matchesPeriod(card.dataset.recordDate, selected);
-
-                card.hidden = !visible;
-                empty.hidden = visible;
-                announce(visible ? 'Your assignment is shown.' : 'No assignment for this period.');
+                filterAssignments(selected, true);
                 return;
             }
 
@@ -154,9 +170,9 @@ function setupPaymentExport() {
         const file = new Blob([csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
-
-        link.href = url;
-        link.download = 'TriShift-sample-payments.csv';
+link.href = url;
+        const today = new Date().toLocaleDateString('en-CA');
+        link.download = `TriShift-payments-${today}.csv`;
         document.body.append(link);
         link.click();
         link.remove();
@@ -179,26 +195,71 @@ function setupDialogs() {
     });
 }
 
-/* Notification state stays in this page and is never presented as a database save. */
+/* Notifications persist read state to the backend session. */
 
 function setupNotifications() {
     const notifications = [...document.querySelectorAll('[data-notification]')];
     const tabs = [...document.querySelectorAll('[data-notification-filter]')];
     const markAll = document.querySelector('[data-mark-all-read]');
     const empty = document.querySelector('[data-notifications-empty]');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
     let activeFilter = 'all';
 
     if (!notifications.length) {
         return;
     }
 
+    const persistReadState = (key = null) => {
+        if (!csrfToken) {
+            return;
+        }
+
+        fetch('/user/notifications/read', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify(key ? { key } : {}),
+        }).catch(() => {});
+    };
+
+    const updateBadges = () => {
+        const unreadTotal = notifications.filter((n) => n.classList.contains('is-unread')).length;
+        const bellLink = document.querySelector('.ts-user-notifications-link');
+        const bellBadge = document.querySelector('.ts-user-bell-badge');
+        const sidebarBadges = document.querySelectorAll('#user-sidebar .ts-user-nav-badge');
+
+        if (unreadTotal <= 0) {
+            bellLink?.classList.remove('has-unread');
+            bellBadge?.remove();
+            sidebarBadges.forEach((badge) => badge.remove());
+        } else {
+            const label = unreadTotal > 9 ? '9+' : String(unreadTotal);
+            if (bellBadge) {
+                bellBadge.textContent = label;
+            }
+            sidebarBadges.forEach((badge) => {
+                badge.textContent = label;
+            });
+        }
+    };
+
     const refresh = () => {
         notifications.forEach((notification) => {
             notification.hidden = activeFilter === 'unread' && !notification.classList.contains('is-unread');
         });
 
-        empty.hidden = notifications.some((notification) => !notification.hidden);
-        markAll.disabled = !notifications.some((notification) => notification.classList.contains('is-unread'));
+        if (empty) {
+            empty.hidden = notifications.some((notification) => !notification.hidden);
+        }
+
+        if (markAll) {
+            markAll.disabled = !notifications.some((notification) => notification.classList.contains('is-unread'));
+        }
+
+        updateBadges();
     };
 
     tabs.forEach((tab) => {
@@ -215,23 +276,35 @@ function setupNotifications() {
         });
     });
 
-    markAll.addEventListener('click', () => {
-        notifications.forEach((notification) => notification.classList.remove('is-unread'));
+    markAll?.addEventListener('click', () => {
+        notifications.forEach((notification) => {
+            notification.classList.remove('is-unread');
+            notification.querySelector('.ts-user-unread-dot')?.remove();
+        });
         refresh();
-        announce('All preview notifications marked as read for this page.');
+        persistReadState();
+        announce('All notifications marked as read.');
     });
 
     notifications.forEach((notification) => {
         notification.addEventListener('click', () => {
             const dialog = document.querySelector('#notification-details');
+            const wasUnread = notification.classList.contains('is-unread');
 
             dialog.querySelector('[data-notification-dialog-title]').textContent = notification.dataset.notificationTitle;
             dialog.querySelector('[data-notification-dialog-message]').textContent = notification.dataset.notificationMessage;
             notification.classList.remove('is-unread');
+            notification.querySelector('.ts-user-unread-dot')?.remove();
             dialog.showModal();
             refresh();
+
+            if (wasUnread && notification.dataset.notificationKey) {
+                persistReadState(notification.dataset.notificationKey);
+            }
         });
     });
+
+    refresh();
 }
 
 /* Profile editing is a visible, temporary frontend preview. */

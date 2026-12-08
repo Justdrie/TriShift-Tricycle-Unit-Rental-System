@@ -6,56 +6,88 @@ use App\Http\Controllers\Controller;
 use App\Models\Tricycle;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
+use App\Services\ActivityLogger;
 
 class TricycleController extends Controller
 {
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'unit_number' => [
-                'required',
-                'string',
-                'max:30',
-                'unique:tricycles,unit_number',
-            ],
-
-            'plate_number' => [
-                'required',
-                'string',
-                'max:30',
-                'unique:tricycles,plate_number',
-            ],
-
-            'model' => [
-                'required',
-                'string',
-                'max:80',
-            ],
-
-            'daily_rate' => [
-                'required',
-                'numeric',
-                'min:0.01',
-                'max:999999.99',
-            ],
-
-            'status' => [
-                'required',
-                Rule::in(['available', 'maintenance']),
-            ],
-        ]);
-
-        Tricycle::create($validated);
-
-        return redirect()->back()->with(
-            'success',
-            'Tricycle unit added successfully!'
-        );
-    }
-
-    public function update(Request $request, Tricycle $tricycle)
+    /**
+     * Add a new tricycle.
+     */
+    
+/**
+ * Add a new tricycle.
+ */
+public function store(Request $request)
 {
-    $validator = \Illuminate\Support\Facades\Validator::make(
+    $validated = $request->validate([
+        'unit_number' => [
+            'required',
+            'string',
+            'max:30',
+            'unique:tricycles,unit_number',
+        ],
+
+        'plate_number' => [
+            'required',
+            'string',
+            'max:30',
+            'unique:tricycles,plate_number',
+        ],
+
+        'model' => [
+            'required',
+            'string',
+            'max:80',
+        ],
+
+        'daily_rate' => [
+            'required',
+            'numeric',
+            'min:0.01',
+            'max:999999.99',
+        ],
+
+        'status' => [
+            'required',
+            Rule::in(['available', 'maintenance']),
+        ],
+    ]);
+
+    $tricycle = Tricycle::create($validated);
+
+    app(ActivityLogger::class)->log(
+        'Created',
+        'Added tricycle unit ' . $tricycle->unit_number . '.',
+        $tricycle,
+        [
+            'unit_number' => $tricycle->unit_number,
+            'plate_number' => $tricycle->plate_number,
+            'model' => $tricycle->model,
+            'daily_rate' => $tricycle->daily_rate,
+            'status' => $tricycle->status,
+        ]
+    );
+
+    return redirect()->back()->with(
+        'success',
+        'Tricycle unit added successfully!'
+    );
+}
+
+
+    /**
+     * Edit tricycle details.
+     * Status cannot be changed manually.
+     */
+    
+/**
+ * Edit tricycle details.
+ * Status cannot be changed manually.
+ */
+public function update(Request $request, Tricycle $tricycle)
+{
+    $validator = Validator::make(
         $request->all(),
         [
             'unit_number' => [
@@ -74,7 +106,11 @@ class TricycleController extends Controller
                     ->ignore($tricycle->id),
             ],
 
-            'model' => ['required', 'string', 'max:80'],
+            'model' => [
+                'required',
+                'string',
+                'max:80',
+            ],
 
             'daily_rate' => [
                 'required',
@@ -82,15 +118,9 @@ class TricycleController extends Controller
                 'min:0.01',
                 'max:999999.99',
             ],
-
-            'status' => [
-                'required',
-                Rule::in(['available', 'maintenance', 'assigned']),
-            ],
         ]
     );
 
-    // If validation fails, identify this as an Edit Tricycle error.
     if ($validator->fails()) {
         return back()
             ->withErrors($validator)
@@ -101,43 +131,44 @@ class TricycleController extends Controller
 
     $validated = $validator->validated();
 
-    // Do not allow an assigned tricycle's status to be changed manually.
-    if (
-        $tricycle->status === 'assigned' &&
-        $validated['status'] !== 'assigned'
-    ) {
-        return back()
-            ->withErrors([
-                'status' => 'This tricycle is currently assigned. Complete or end its assignment before changing its status.',
-            ])
-            ->withInput()
-            ->with('form_type', 'edit_tricycle')
-            ->with('edit_tricycle_id', $tricycle->id);
-    }
+    // Capture the previous details before updating.
+    $oldValues = [
+        'unit_number' => $tricycle->unit_number,
+        'plate_number' => $tricycle->plate_number,
+        'model' => $tricycle->model,
+        'daily_rate' => $tricycle->daily_rate,
+    ];
 
-    // Do not allow manually assigning an unassigned tricycle.
-    if (
-        $tricycle->status !== 'assigned' &&
-        $validated['status'] === 'assigned'
-    ) {
-        return back()
-            ->withErrors([
-                'status' => 'Tricycles can only be marked as assigned through the assignment process.',
-            ])
-            ->withInput()
-            ->with('form_type', 'edit_tricycle')
-            ->with('edit_tricycle_id', $tricycle->id);
-    }
-
+    // Update editable details only.
+    // The existing tricycle status remains unchanged.
     $tricycle->update($validated);
+
+    app(ActivityLogger::class)->log(
+        'Updated',
+        'Updated tricycle unit ' . $tricycle->unit_number . '.',
+        $tricycle,
+        [
+            'before' => $oldValues,
+            'after' => [
+                'unit_number' => $tricycle->unit_number,
+                'plate_number' => $tricycle->plate_number,
+                'model' => $tricycle->model,
+                'daily_rate' => $tricycle->daily_rate,
+            ],
+        ]
+    );
 
     return redirect()->back()->with(
         'success',
-        'Tricycle unit updated successfully!'
+        'Tricycle details updated successfully!'
     );
 }
 
 
+    
+/**
+ * Archive a tricycle.
+ */
 public function archive(Tricycle $tricycle)
 {
     if ($tricycle->status === 'assigned') {
@@ -147,11 +178,29 @@ public function archive(Tricycle $tricycle)
         );
     }
 
+    // Capture unit details before archiving.
+    $unitDetails = [
+        'unit_number' => $tricycle->unit_number,
+        'plate_number' => $tricycle->plate_number,
+        'model' => $tricycle->model,
+        'daily_rate' => $tricycle->daily_rate,
+        'status' => $tricycle->status,
+    ];
+
+    // Preserve the existing soft-delete behavior.
     $tricycle->delete();
+
+    app(ActivityLogger::class)->log(
+        'Archived',
+        'Archived tricycle unit ' . $unitDetails['unit_number'] . '.',
+        $tricycle,
+        $unitDetails
+    );
 
     return redirect()->back()->with(
         'success',
         'Tricycle unit archived successfully!'
     );
 }
+
 }

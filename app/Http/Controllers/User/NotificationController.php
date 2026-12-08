@@ -11,6 +11,37 @@ use Illuminate\Support\Facades\Auth;
 
 class NotificationController extends Controller
 {
+    public static function unreadCountFor($user): int
+    {
+        if (!$user) {
+            return 0;
+        }
+
+        $driverId = $user->driver->id ?? $user->id;
+        $readAt = session('notifications_read_at');
+        $readKeys = session('read_notification_keys', []);
+        $cutoff = $readAt ? Carbon::parse($readAt)->max(now()->subDay()) : now()->subDay();
+
+        $unreadAssignments = Assignment::where('driver_id', $driverId)
+            ->get()
+            ->filter(function ($assignment) use ($cutoff, $readKeys) {
+                $timestamp = $assignment->created_at ?? Carbon::parse($assignment->start_date);
+                return $timestamp->greaterThan($cutoff) && !in_array("assignment_{$assignment->id}", $readKeys);
+            })
+            ->count();
+
+        $unreadPayments = Payment::where('status', 'recorded')
+            ->whereHas('assignment', fn ($q) => $q->where('driver_id', $driverId))
+            ->get()
+            ->filter(function ($payment) use ($cutoff, $readKeys) {
+                $timestamp = $payment->created_at ?? Carbon::parse($payment->payment_date);
+                return $timestamp->greaterThan($cutoff) && !in_array("payment_{$payment->id}", $readKeys);
+            })
+            ->count();
+
+        return $unreadAssignments + $unreadPayments;
+    }
+
     public function index()
     {
         $user = Auth::user();
@@ -87,14 +118,34 @@ class NotificationController extends Controller
 
     public function markRead(Request $request)
     {
+        $user = Auth::user();
+        $driverId = $user->driver->id ?? $user->id;
+        $readKeys = session('read_notification_keys', []);
+
         if ($request->filled('key')) {
-            $readKeys = session('read_notification_keys', []);
             $readKeys[] = $request->input('key');
-            session(['read_notification_keys' => array_unique($readKeys)]);
         } else {
-            session(['notifications_read_at' => now()]);
+            $assignmentKeys = Assignment::where('driver_id', $driverId)
+                ->pluck('id')
+                ->map(fn ($id) => "assignment_{$id}")
+                ->all();
+
+            $paymentKeys = Payment::where('status', 'recorded')
+                ->whereHas('assignment', fn ($q) => $q->where('driver_id', $driverId))
+                ->pluck('id')
+                ->map(fn ($id) => "payment_{$id}")
+                ->all();
+
+            $readKeys = array_merge($readKeys, $assignmentKeys, $paymentKeys);
+            session(['notifications_read_at' => now()->toDateTimeString()]);
         }
 
-        return response()->json(['status' => 'ok']);
+        session(['read_notification_keys' => array_values(array_unique($readKeys))]);
+        session()->save();
+
+        return response()->json([
+            'status' => 'ok',
+            'unread_count' => self::unreadCountFor($user),
+        ]);
     }
 }

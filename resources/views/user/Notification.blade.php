@@ -59,57 +59,6 @@
             <p class="ts-user-table-empty" data-notifications-empty>You have no notifications yet.</p>
         @endif
     </section>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
-            const markReadUrl = "{{ route('user.notifications.read') }}";
-
-            const syncBadges = () => {
-                const remaining = document.querySelectorAll('[data-notification].is-unread').length;
-                const bellBadge = document.querySelector('.ts-user-bell-badge');
-                const navBadge = document.querySelector('.ts-user-nav-badge');
-
-                if (remaining <= 0) {
-                    bellBadge?.remove();
-                    navBadge?.remove();
-                } else {
-                    if (bellBadge) bellBadge.textContent = remaining > 9 ? '9+' : remaining;
-                    if (navBadge) navBadge.textContent = remaining > 99 ? '99+' : remaining;
-                }
-            };
-
-            const persistRead = (key = null) => {
-                fetch(markReadUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        'Accept': 'application/json',
-                    },
-                    body: JSON.stringify(key ? { key } : {}),
-                });
-            };
-
-            document.querySelectorAll('[data-notification]').forEach((row) => {
-                row.addEventListener('click', () => {
-                    if (row.classList.contains('is-unread')) {
-                        row.classList.remove('is-unread');
-                        syncBadges();
-                        persistRead(row.dataset.notificationKey);
-                    }
-                });
-            });
-
-            document.querySelector('[data-mark-all-read]')?.addEventListener('click', () => {
-                document.querySelectorAll('[data-notification].is-unread').forEach((row) => {
-                    row.classList.remove('is-unread');
-                });
-                syncBadges();
-                persistRead();
-            });
-        });
-    </script>
 @endsection
 
 @section('dialogs')

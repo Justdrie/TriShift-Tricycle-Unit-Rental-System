@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Dashboard · TriShift Admin</title>
     @vite(['resources/css/admin.css', 'resources/js/admin.js'])
 </head>
@@ -33,59 +34,84 @@
             </nav>
             
             <div class="ts-account">
-    <strong>Manager Account</strong>
-    <small>Administrator</small>
+                <strong>Manager Account</strong>
+                <small>Administrator</small>
 
-    <form action="{{ route('logout') }}" method="POST" class="ts-admin-logout-form">
-        @csrf
-        <button type="submit" class="ts-admin-logout">
-            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-            <span>Sign Out</span>
-        </button>
-    </form>
-</div>
-
+                <form action="{{ route('logout') }}" method="POST" class="ts-admin-logout-form">
+                    @csrf
+                    <button type="submit" class="ts-admin-logout">
+                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                        <span>Sign Out</span>
+                    </button>
+                </form>
+            </div>
         </div>
     </aside>
     <main class="ts-main" id="admin-content" tabindex="-1">
         <header class="ts-hero">
             <div class="ts-hero-art" aria-hidden="true"><span class="ts-hero-color"></span><span class="ts-hero-ripple"></span><span class="ts-hero-ripple"></span><span class="ts-hero-ripple"></span><span class="ts-hero-shape ts-hero-shape-one"></span><span class="ts-hero-shape ts-hero-shape-two"></span><span class="ts-hero-shape ts-hero-shape-three"></span><span class="ts-hero-shape ts-hero-shape-four"></span><span class="ts-hero-shape ts-hero-shape-five"></span><span class="ts-hero-shape ts-hero-shape-six"></span></div>
             <div class="ts-hero-copy"><p>TRISHIFT / ADMINISTRATOR</p><h1 id="admin-title">Good morning, Manager!</h1><p id="admin-description">Here is a quick overview of today's operations.</p></div>
-            <div class="ts-header-actions"><button type="button" class="btn btn-soft" data-bs-toggle="offcanvas" data-bs-target="#admin-notifications" aria-controls="admin-notifications"><i class="bi bi-bell" aria-hidden="true"></i> Notifications <span id="notification-count" class="badge text-bg-success">0</span></button></div>
+            <div class="ts-header-actions">
+                <button type="button" class="btn btn-soft" data-bs-toggle="offcanvas" data-bs-target="#admin-notifications" aria-controls="admin-notifications">
+                    <i class="bi bi-bell" aria-hidden="true"></i> Notifications
+                    <span id="notification-count" class="badge text-bg-success">{{ $unreadAdminNotifications ?? 0 }}</span>
+                </button>
+            </div>
         </header>
         <div class="ts-content">
             @yield('content')
         </div>
     </main>
     @include('admin.dialogs')
-    <aside class="offcanvas offcanvas-end" tabindex="-1" id="admin-notifications" aria-labelledby="notifications-title">
+    <aside class="offcanvas offcanvas-end" tabindex="-1" id="admin-notifications" aria-labelledby="notifications-title"
+           data-read-url="{{ route('admin.notifications.read') }}"
+           data-clear-url="{{ route('admin.notifications.clear') }}">
         <div class="offcanvas-header"><h2 id="notifications-title" class="fs-5">Notifications</h2><button class="btn-close" type="button" data-bs-dismiss="offcanvas" aria-label="Close notifications"></button></div>
-        <div class="offcanvas-body"><p class="ts-muted">Review form updates and record validation results from this session.</p><div class="d-flex gap-2 mb-3"><button class="btn btn-soft" id="notifications-read" type="button">Mark all read</button><button class="btn btn-soft" id="notifications-clear" type="button">Clear all</button></div><p id="notifications-empty" class="ts-empty">You're all caught up.</p><ul id="notification-list" class="list-unstyled" aria-live="polite"></ul></div>
+        <div class="offcanvas-body">
+            <p class="ts-muted">Operational alerts, unpaid balances, maintenance reminders, and recent activity.</p>
+            <div class="d-flex gap-2 mb-3">
+                <button class="btn btn-soft" id="notifications-read" type="button">Mark all read</button>
+                <button class="btn btn-soft" id="notifications-clear" type="button">Clear all</button>
+            </div>
+            <p id="notifications-empty" class="ts-empty" @if(($adminNotifications ?? collect())->isNotEmpty()) hidden @endif>You're all caught up.</p>
+            <ul id="notification-list" class="list-unstyled d-grid gap-2" aria-live="polite">
+                @foreach (($adminNotifications ?? collect()) as $notif)
+                    <li class="card p-3 {{ $notif['is_unread'] ? 'border-success bg-light is-unread' : '' }}"
+                        data-admin-notif
+                        data-notif-key="{{ $notif['key'] }}"
+                        data-notif-target="{{ $notif['target'] }}"
+                        style="cursor: pointer;">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="badge {{ $notif['badge_class'] }}">{{ $notif['category'] }}</span>
+                            <small class="text-muted">{{ $notif['time_ago'] }}</small>
+                        </div>
+                        <strong class="d-block mb-1">{{ $notif['title'] }}</strong>
+                        <small class="text-muted">{{ $notif['message'] }}</small>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
     </aside>
     <div class="ts-feedback alert alert-success shadow" id="admin-feedback" role="status" hidden></div>
     <noscript><div class="alert alert-warning">Enable JavaScript to use the Admin navigation and forms.</div></noscript>
 
-    <div class="toast-container position-fixed top-0 end-0 p-3"
-     style="z-index: 1100;">
-
-    <div id="tricycle-error-toast"
-         class="toast align-items-center text-bg-danger border-0"
-         role="alert"
-         aria-live="assertive"
-         aria-atomic="true">
-
-        <div class="d-flex">
-            <div class="toast-body" id="tricycle-error-message">
-                Error message goes here.
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
+        <div id="tricycle-error-toast"
+             class="toast align-items-center text-bg-danger border-0"
+             role="alert"
+             aria-live="assertive"
+             aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body" id="tricycle-error-message">
+                    Error message goes here.
+                </div>
+                <button type="button"
+                        class="btn-close btn-close-white me-2 m-auto"
+                        data-bs-dismiss="toast"
+                        aria-label="Close">
+                </button>
             </div>
-
-            <button type="button"
-                    class="btn-close btn-close-white me-2 m-auto"
-                    data-bs-dismiss="toast"
-                    aria-label="Close">
-            </button>
         </div>
     </div>
-</div>
 </body>
 </html>

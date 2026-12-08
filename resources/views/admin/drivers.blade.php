@@ -70,8 +70,10 @@
             </div>
         </div>
 
-        <div class="table-responsive" tabindex="0" role="region"
-            aria-label="Driver records">
+        <div class="table-responsive driver-table-scroll"
+     tabindex="0"
+     role="region"
+     aria-label="Driver records">
 
             
 <table class="table ts-table">
@@ -179,7 +181,10 @@
         Drivers archived from the active directory. Restore a driver to make their profile active in the directory again.
     </p>
 
-    <div class="table-responsive">
+    <div class="table-responsive driver-table-scroll"
+     tabindex="0"
+     role="region"
+     aria-label="Archived driver records">
         <table class="table ts-table">
             <thead>
                 <tr>

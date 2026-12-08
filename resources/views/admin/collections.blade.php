@@ -5,28 +5,30 @@
          hidden>
 
     {{-- COLLECTION METRICS --}}
-    <div class="ts-metrics ts-metrics-three">
+    
+<div class="ts-metrics ts-metrics-three">
 
-        <x-admin.metric
-            label="Payments Received Today"
-            :value="'₱' . number_format((float) ($collectionsToday ?? 0), 2)"
-            note="Recorded payments today"
-            tone="primary"
-        />
+    <x-admin.metric
+        label="Collections This Month"
+        :value="'₱' . number_format((float) ($collectionsMonthly ?? 0), 2)"
+        note="Total recorded payments this month"
+        tone="primary"
+    />
 
-        <x-admin.metric
-            label="Number of Payments"
-            :value="$paymentCount ?? 0"
-            note="Total recorded payments"
-        />
+    <x-admin.metric
+        label="Payments This Month"
+        :value="$paymentCount ?? 0"
+        note="Number of recorded payments"
+    />
 
-        <x-admin.metric
-            label="Tricycles in Fleet"
-            :value="$totalUnits ?? 0"
-            note="Registered tricycle units"
-        />
+    <x-admin.metric
+        label="Collections Today"
+        :value="'₱' . number_format((float) ($collectionsToday ?? 0), 2)"
+        note="Recorded payments today"
+    />
 
-    </div>
+</div>
+
 
     {{-- PAYMENT ACTION --}}
     <div class="ts-toolbar justify-content-end">
@@ -45,7 +47,7 @@
         Review the total rental payments collected for each day.
     </p>
 
-    <div class="table-responsive">
+    <div class="collection-table-scroll">
         <table class="table align-middle">
 
             <thead>
@@ -93,7 +95,7 @@
             Review payments recorded for driver assignments.
         </p>
 
-        <div class="table-responsive">
+        <div class="collection-table-scroll">
             <table class="table align-middle">
 
                 <thead>

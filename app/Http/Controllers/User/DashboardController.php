@@ -27,13 +27,16 @@ class DashboardController extends Controller
             ->latest('start_date')
             ->first();
 
-        // Rental summary figures for today
+        // Rental summary figures for the active assignment
         $expectedRental = (float) ($todayAssignment->daily_rate ?? 0);
 
-        $recordedPayment = (float) Payment::where('status', 'recorded')
-            ->whereDate('payment_date', $today)
-            ->whereHas('assignment', fn ($q) => $q->where('driver_id', $driverId))
-            ->sum('amount');
+        $recordedPayment = 0;
+
+        if ($todayAssignment) {
+            $recordedPayment = (float) Payment::where('status', 'recorded')
+                ->where('assignment_id', $todayAssignment->id)
+                ->sum('amount');
+        }
 
         $remainingBalance = max(0, $expectedRental - $recordedPayment);
 

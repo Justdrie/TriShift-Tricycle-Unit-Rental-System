@@ -28,4 +28,9 @@ class Tricycle extends Model
     {
         return $this->hasMany(Assignment::class);
     }
+
+    public function maintenances(): HasMany
+{
+    return $this->hasMany(Maintenance::class);
+}
 }

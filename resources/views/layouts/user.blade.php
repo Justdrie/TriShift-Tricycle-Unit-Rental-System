@@ -1,24 +1,6 @@
 @php
     $user = auth()->user();
-    $driverId = $user->driver->id ?? $user->id;
-    $readAt = session('notifications_read_at');
-    $readKeys = session('read_notification_keys', []);
-    $cutoff = $readAt ? \Carbon\Carbon::parse($readAt)->max(now()->subDay()) : now()->subDay();
-
-    $unreadAssignments = \App\Models\Assignment::where('driver_id', $driverId)
-        ->where('created_at', '>', $cutoff)
-        ->get()
-        ->reject(fn ($a) => in_array("assignment_{$a->id}", $readKeys))
-        ->count();
-
-    $unreadPayments = \App\Models\Payment::where('status', 'recorded')
-        ->where('created_at', '>', $cutoff)
-        ->whereHas('assignment', fn ($q) => $q->where('driver_id', $driverId))
-        ->get()
-        ->reject(fn ($p) => in_array("payment_{$p->id}", $readKeys))
-        ->count();
-
-    $unreadCount = $unreadAssignments + $unreadPayments;
+    $unreadCount = \App\Http\Controllers\User\NotificationController::unreadCountFor($user);
 @endphp
 <!DOCTYPE html>
 <html lang="en">

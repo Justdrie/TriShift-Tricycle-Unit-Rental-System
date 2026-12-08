@@ -2,6 +2,8 @@
 @php
     $activePage = 'assignments';
     $today = \Carbon\Carbon::today();
+    $selectedPeriod = request('period', 'today');
+    $hasVisibleAssignment = false;
 @endphp
 @section('document-title', 'Assignments')
 @section('page-title', 'Assignments')
@@ -12,7 +14,7 @@
         <p>View your assigned tricycle and operating period.</p>
     </div>
 
-    <x-user.period-filter label="Assignment date" target="assignments" :selected="request('period', 'today')" />
+    <x-user.period-filter label="Assignment date" target="assignments" :selected="$selectedPeriod" />
 
     @if (($assignments ?? collect())->isNotEmpty())
         @foreach ($assignments as $assignment)
@@ -29,6 +31,18 @@
                 $isActiveToday = ($assignment->status === 'active') && $today->betweenIncluded($startDate, $endDate);
                 $isUpcomingWithinWeek = $startDate->greaterThanOrEqualTo($today) && $startDate->lessThanOrEqualTo($today->copy()->addDays(7));
                 $filterDate = ($isActiveToday || $isUpcomingWithinWeek) ? $today : $startDate;
+
+                $daysAgo = $filterDate->diffInDays($today, false);
+                $matchesInitialPeriod = match ($selectedPeriod) {
+                    'all' => true,
+                    'today' => $daysAgo === 0,
+                    'week' => $daysAgo >= 0 && $daysAgo < 7,
+                    default => $filterDate->isSameMonth($today),
+                };
+
+                if ($matchesInitialPeriod) {
+                    $hasVisibleAssignment = true;
+                }
             @endphp
 
             <section
@@ -39,6 +53,7 @@
                 data-start-date="{{ $startDate->toDateString() }}"
                 data-end-date="{{ $endDate->toDateString() }}"
                 data-status="{{ $assignment->status ?? 'active' }}"
+                @unless($matchesInitialPeriod) hidden @endunless
             >
                 <div class="ts-user-card-heading">
                     <h3 id="assigned-tricycle-heading-{{ $assignment->id }}">Assigned tricycle</h3>
@@ -79,8 +94,8 @@
             </section>
         @endforeach
 
-        <p class="ts-user-empty-state" data-assignment-empty hidden>No assignment for this period.</p>
+        <p class="ts-user-table-empty" data-assignment-empty @if($hasVisibleAssignment) hidden @endif>No assignment for this period.</p>
     @else
-        <p class="ts-user-empty-state" data-assignment-empty>No assignment for this period.</p>
+        <p class="ts-user-table-empty" data-assignment-empty>No assignment for this period.</p>
     @endif
 @endsection
