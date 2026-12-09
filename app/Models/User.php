@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'password',
     'role',
     'is_active',
+    'active_session_id',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable

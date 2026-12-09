@@ -10,7 +10,9 @@ class ProfileController extends Controller
 {
     public function index()
     {
-        $user = Auth::user()->load('driver');
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $user->load('driver');
 
         return view('user.Profile', compact('user'));
     }
@@ -22,6 +24,7 @@ class ProfileController extends Controller
             'contact' => ['required', 'string', 'regex:/^[+0-9\s\-]{7,20}$/'],
         ]);
 
+        /** @var \App\Models\User $user */
         $user = Auth::user();
         $user->update([
             'name' => $validated['fullName'],

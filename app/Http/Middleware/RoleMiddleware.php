@@ -10,7 +10,14 @@ class RoleMiddleware
 {
     public function handle(Request $request, Closure $next, string $role): Response
     {
-        if (!$request->user() || $request->user()->role !== $role) {
+        $user = $request->user();
+
+        if (
+            !$user ||
+            !$user->is_active ||
+            $user->role !== $role ||
+            $user->active_session_id !== $request->session()->getId()
+        ) {
             abort(403, 'You are not authorized to access this page.');
         }
 
